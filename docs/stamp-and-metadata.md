@@ -46,7 +46,7 @@ xdfkit verify file.json
 
 ### XDF stamp
 
-- Digests cover the XDF view: model JSON from XDF elements alone (`xdf.Read` without metadata), without object keys (from titles). Excludes comments, stamp lines, and label values. Objects sorted by uniqueid.
+- Digests cover the XDF view: model JSON from XDF elements alone (`xdf.Read` without metadata), without object keys (from titles). Excludes comments and stamp lines. Numeric `LABEL` lists are in the view as editable axis values. Objects sorted by uniqueid.
 - Stored in the metadata file as `xdf.digests`. The XDF itself has no stamp line. A header description line starting with `xdfkit-stamp:` is left out of the view.
 - A tuner subset (`model.md`) adds `xdfkit-subset: tuner sha256:<table>` to that description; the reader restores `provenance.subset`.
 
@@ -89,8 +89,8 @@ Implemented in `xdf/meta.go` (`xdf.Meta`, `xdf.Read`).
 - Cells from `EMBEDDEDDATA`; equation -> factor/offset (linear in X, or factor/X + offset; else X with a warning).
 - `decimalpl` (default `DEFAULTS sigdigits`) -> precision; output type 3 -> base 16, else 10. A model base of 2 is written as output type 3. The metadata file keeps 2, which JSON and KP write as binary.
 - Missing `mmedtypeflags` on a wider cell: endian from `DEFAULTS lsbfirst`, else little-endian.
-- Missing `mmedaddress` -> address 0. `min`/`max` kept only when they differ from the writer's invented range.
-- Image axes: location present; label axes: ordinal (dropped at <=1 label). Non-UTF-8 input read as Windows-1252.
+- Missing `mmedaddress` -> address 0. Header `BASEOFFSET` is added to cell and axis addresses so the model holds file offsets. `min`/`max` kept only when they differ from the writer's invented range.
+- Image axes: location present. A numeric `LABEL` list with one value per point is an editable axis, except `1..N` and `0..N-1`, which stay ordinal. Other label axes stay ordinal (dropped at <=1 label). Non-UTF-8 input read as Windows-1252.
 - One `XDFCHECKSUM`: `pluginmoduleid` becomes `checksum.module` (braced lowercase GUID), `title` becomes `checksum.slot`, and `calculationmethod` becomes `checksum.index`. A module that is not a GUID, or a method that is not hex, warns and that element is unused. Further checksums warn. `checksum` sits outside `objects`, so it rides the `model` patch (`model.md`).
 
 ### Categories and alternates
