@@ -677,11 +677,12 @@ func cells(d model.Data, addr model.Addr) embedded {
 // shows a 0 in that format as a blank cell, so it is used only when every
 // value is a positive whole number. Anything else uses the header default, 1
 // (float). Precision other than 0 already asks for a decimal display.
+// Base 2 is binary in JSON and KP. XDF has no binary display, so it is hex.
 func outputType(prec, base int, vals []float64) string {
 	switch {
 	case prec != 0:
 		return ""
-	case base == 16:
+	case base == 16 || base == 2:
 		return "3"
 	case positiveInts(vals):
 		return "2"

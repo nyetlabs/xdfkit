@@ -345,8 +345,10 @@ func TestShownFormat(t *testing.T) {
 			Value: model.Value{Conversion: model.Conversion{Factor: 1}}},
 		Y: &model.Axis{Source: "ordinal", Value: model.Value{Conversion: model.Conversion{Factor: 1}}},
 	}
+	bin, hexCell := cell("BIN", 0), cell("HEX", 1)
+	bin.View.Radix, hexCell.View.Radix = 2, 16
 	m := &model.Model{Schema: model.SchemaID, Objects: []*model.Object{
-		cell("ZERO", 0), cell("POS", 1), table,
+		cell("ZERO", 0), cell("POS", 1), bin, hexCell, table,
 	}}
 	root := parse(t, mustWrite(t, m, img))
 	got := map[string]string{}
@@ -376,6 +378,9 @@ func TestShownFormat(t *testing.T) {
 	}
 	if got["POS/outputtype"] != "2" {
 		t.Errorf("positive cell output type %q", got["POS/outputtype"])
+	}
+	if got["BIN/outputtype"] != "3" || got["HEX/outputtype"] != "3" {
+		t.Errorf("binary %q hex %q", got["BIN/outputtype"], got["HEX/outputtype"])
 	}
 	if _, ok := got["T/z/min"]; ok {
 		t.Errorf("invented cell range %q", got["T/z/min"])

@@ -86,7 +86,7 @@ Implemented in `xdf/meta.go` (`xdf.Meta`, `xdf.Read`).
 
 - Title → id; description → description; `CATEGORYMEM` → categories.
 - Cells from `EMBEDDEDDATA`; equation → factor/offset (linear in X, or factor/X + offset; else X with a warning).
-- `decimalpl` (default `DEFAULTS sigdigits`) → precision; output type 3 → base 16, else 10.
+- `decimalpl` (default `DEFAULTS sigdigits`) → precision; output type 3 → base 16, else 10. A model base of 2 is written as output type 3. The metadata file keeps 2, which JSON and KP write as binary.
 - Missing `mmedtypeflags` on a wider cell: endian from `DEFAULTS lsbfirst`, else little-endian.
 - Missing `mmedaddress` → address 0. `min`/`max` kept only when they differ from the writer's invented range.
 - Image axes: location present; label axes: ordinal (dropped at ≤1 label). Non-UTF-8 input read as Windows-1252.
