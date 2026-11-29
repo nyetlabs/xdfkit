@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.nyet.org/xdfkit/api"
 	"go.nyet.org/xdfkit/canon"
 )
 
@@ -31,7 +33,7 @@ func TestParse(t *testing.T) {
 		{args: []string{"--format", "kp", "-r", "x", "--ref", "y", "a"}, pos: []string{"a"}, format: "kp", refs: []string{"x", "y"}},
 		{args: []string{"-", "--", "-force"}, pos: []string{"-", "-force"}},
 	} {
-		fs := newFlags("test")
+		fs := newFlags("test", syntax)
 		format := fs.StringP("format", "f", "", "")
 		force := fs.Bool("force", false, "")
 		refs := fs.StringArrayP("ref", "r", nil, "")
@@ -50,6 +52,90 @@ func TestParse(t *testing.T) {
 			t.Errorf("%q: pos %q format %q force %v refs %q, want %q %q %v %q", s.args, pos, *format, *force, *refs, s.pos, s.format, s.force, s.refs)
 		}
 	}
+}
+
+// TestDispatchHelp: top-level help is the syntax; a command's help is its
+// own text, shown for --help, help, or a missing required argument.
+func TestDispatchHelp(t *testing.T) {
+	if strings.Contains(syntax, "Converts between") || strings.Contains(syntax, "flattens decoded") {
+		t.Fatal("top-level help includes a command's explanation")
+	}
+	for _, s := range []struct {
+		args []string
+		text string
+		err  error
+	}{
+		{nil, syntax, errUsage},
+		{[]string{"--help"}, syntax, nil},
+		{[]string{"-h"}, syntax, nil},
+		{[]string{"help"}, syntax, nil},
+		{[]string{"in.kp", "--help"}, syntax, nil},
+		{[]string{"-f", "xdf"}, helpConvert, errUsage},
+		{[]string{"convert"}, helpConvert, errUsage},
+		{[]string{"convert", "--help"}, helpConvert, nil},
+		{[]string{"help", "convert"}, helpConvert, nil},
+		{[]string{"lint"}, helpLint, errUsage},
+		{[]string{"lint", "help"}, helpLint, nil},
+		{[]string{"lint", "--help"}, helpLint, nil},
+		{[]string{"lint", "-h"}, helpLint, nil},
+		{[]string{"help", "fix"}, helpFix, nil},
+		{[]string{"verify"}, helpVerify, errUsage},
+		{[]string{"merge", "only.json"}, helpMerge, errUsage},
+		{[]string{"kpdiff", "a", "b", "c"}, helpKpdiff, errUsage},
+		{[]string{"version", "help"}, helpVersion, nil},
+		{[]string{"help", "kp2xdf"}, aliasHelp("kp2xdf"), nil},
+		{[]string{"help", "json2kp"}, aliasHelp("json2kp"), nil},
+	} {
+		var err error
+		got := captureStderr(t, func() { err = dispatch(s.args) })
+		if !errors.Is(err, s.err) || got != s.text {
+			t.Errorf("%q: error %v, help\n%s\nwant error %v, help\n%s", s.args, err, got, s.err, s.text)
+		}
+	}
+	var err error
+	got := captureStderr(t, func() { err = dispatch([]string{"help", "nope"}) })
+	if !errors.Is(err, errUsage) || !strings.Contains(got, "unknown command \"nope\"") || !strings.Contains(got, syntax) {
+		t.Errorf("unknown: %v\n%s", err, got)
+	}
+	if !strings.Contains(aliasHelp("json2kp"), "defaults") || strings.Contains(aliasHelp("kp2json"), "--write-meta") {
+		t.Error("alias help is not specific to the converter")
+	}
+	for _, args := range [][]string{{"version"}, {"--version"}} {
+		var err error
+		out := captureStdout(t, func() { err = dispatch(args) })
+		if err != nil || out != api.Version+"\n" {
+			t.Errorf("%q: %v %q", args, err, out)
+		}
+	}
+}
+
+func captureStderr(t *testing.T, fn func()) string {
+	t.Helper()
+	return captureFD(t, &os.Stderr, fn)
+}
+
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+	return captureFD(t, &os.Stdout, fn)
+}
+
+func captureFD(t *testing.T, fd **os.File, fn func()) string {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := *fd
+	*fd = w
+	defer func() { *fd = old }()
+	fn()
+	w.Close()
+	*fd = old
+	b, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 func TestVerifyStatus(t *testing.T) {
@@ -81,21 +167,10 @@ func TestVerifyStatus(t *testing.T) {
 
 func captureVerify(t *testing.T, args ...string) string {
 	t.Helper()
-	r, w, err := os.Pipe()
+	var err error
+	got := captureStdout(t, func() { err = verify(args) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := os.Stdout
-	os.Stdout = w
-	err = verify(args)
-	w.Close()
-	os.Stdout = old
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := io.ReadAll(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
+	return got
 }

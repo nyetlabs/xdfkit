@@ -17,15 +17,15 @@ The format-neutral model every reader converts into and every writer converts ou
   - `format`: `kp`, `xdf` (XDF without metadata), `a2l`, `damos`, or `image` (maps located in a flash image; with the image's `sha256`).
   - `origin`: `damos`, `a2l`, `handmade`, or `detected` (for format `image`).
   - `file`, `sha256`; `verified` when a person checked every definition against the image.
-  - `reference` (optional): when a detected definition was checked against another — `origin`, `file`, `sha256`, `agree`, `except`, `unreferenced`. `Reference.Agreed` is true when every reference name outside `except` agrees.
+  - `reference` (optional): when a detected definition was checked against another: `origin`, `file`, `sha256`, `agree`, `except`, `unreferenced`. `Reference.Agreed` is true when every reference name outside `except` agrees.
   - `subset` (`kind` `tuner`, `table` SHA-256): set by `Model.Tuner`; XDF writer adds `xdfkit-subset:` to the header description.
 - `Model.Tuner(table)` (`--tuner`, `ConvertRequest.Tuner`): keeps objects named in a `CategoryTable` plus objects their image axes point at; replaces categories; sets `provenance.subset`. Needs provenance. `Model.Categorize(table, rest)` files the same way but keeps every object (rest under `rest`). Category table is schema 2 (`categories.schema.json`): each category name maps to map names; a name is listed once.
 - `project`: `name`, `version`.
 - `categories`: `id`, `name` (KP folders).
 - `objects`: in source order. Each has `key`, `id`, `description`, `comment`, `categories`, `shape` (`value` / `1d` / `2d`), `inverse` (KP "2d Inverse", unconfirmed), `vislevel` (TunerPro level; 1 = WinOLS map-list marker / KP `Marked`; unmarked 0 writes as XDF level 2), `address`, optional `cpu`, `rows`, `cols`, `data` (`bits`, `endian`, `signed`, `float`), `value` (description, units, precision, conversion, optional min/max), optional `extremes`, `view` (`radix`, `difference`, `percent`, `original`), axes `x`/`y`, optional `alternates`.
-- `min` / `max`: display units; omitted when the source has none. XDF writer emits only when both are set. KP stores a raw typed pair per width (`kp-format.md`); convert with the map conversion. Missing model pair → default raw span; KP default pair omitted from the model.
+- `min` / `max`: display units; omitted when the source has none. XDF writer emits only when both are set. KP stores a raw typed pair per width (`kp-format.md`); convert with the map conversion. Missing model pair -> default raw span; KP default pair omitted from the model.
 - `extremes`: optional scan of the object's cells in a flash image (`xdfkit -f json -i`, or the four trailing columns on `xdfkit -f csv -i`). `min` / `max` are converted display units; `rawMin` / `rawMax` are the hex cells behind them. Not the definition's editing limits (`value.min` / `value.max`). Omitted when not scanned. A later write without `-i` keeps an existing object; `-i` replaces it. KP and XDF ignore it.
-- `view.radix`: 10, 16 or 2 (omitted → 10). WinOLS crashes on base 0. A defined axis with no storage is an 8-bit ordinal.
+- `view.radix`: 10, 16 or 2 (omitted is 10). WinOLS crashes on base 0. A defined axis with no storage is an 8-bit ordinal.
 - `alternates`: other displays of the same cells (own id, description, categories, value, view; optional axis display). Address and storage stay on the object. `merge --smart` adds one when two objects share a raw layout and differ in units or conversion (`design.md`).
 - Axes: `source` is `image`, `ordinal`, `editable` (KP "Free editable"), or `unknown` (written back as ordinal). Image axes also have `stored` (`absolute` / `add` / `subtract` / `backwards`; `kp-format.md`), `address`, optional `cpu`, `data`. Editable axes carry `data` and `values` (display units). Every axis has `value`, `view` (`radix`), `backwards` (WinOLS bBackwards), and optional `signature` (KP `SignatureByte`, unconfirmed).
 - Names are format-neutral English; each writer maps them.
@@ -33,19 +33,19 @@ The format-neutral model every reader converts into and every writer converts ou
 
 ### Conversions
 
-- Model stores phys = factor×raw + offset (or reciprocal: phys = factor/raw + offset).
-- DAMOS `/REP 0, B, C, 0` → reciprocal with factor B/C, offset 0. General `/REP` internal = (A×phys + B) / (C×phys + D): C = 0 and D ≠ 0 is linear (phys = (D×raw − B) / A when A ≠ 0); other non-reciprocal forms warn and store factor 1.
-- A2L `RAT_FUNC` `COEFFS` (ASAM, internal = f(phys)): linear (a = d = e = 0) → factor f/b, offset −c/b; reciprocal (a = b = d = 0, e ≠ 0) → factor c/e, offset −f/e.
+- Model stores phys = factor*raw + offset (or reciprocal: phys = factor/raw + offset).
+- DAMOS `/REP 0, B, C, 0` -> reciprocal with factor B/C, offset 0. General `/REP` internal = (A*phys + B) / (C*phys + D): C = 0 and D != 0 is linear (phys = (D*raw - B) / A when A != 0); other non-reciprocal forms warn and store factor 1.
+- A2L `RAT_FUNC` `COEFFS` (ASAM, internal = f(phys)): linear (a = d = e = 0) -> factor f/b, offset -c/b; reciprocal (a = b = d = 0, e != 0) -> factor c/e, offset -f/e.
 
 ### ME7 record layout
 
-Read by the DAMOS reader and by an A2L `RECORD_LAYOUT` whose counts are bytes. `/SPZ` (ECU address − 0x800000) is the record start (when the line's two hex fields differ, the second is that start).
+Read by the DAMOS reader and by an A2L `RECORD_LAYOUT` whose counts are bytes. `/SPZ` (ECU address - 0x800000) is the record start (when the line's two hex fields differ, the second is that start).
 
 - Values (type 1), shared-axis curves/maps (7, 8), fixed-axis curves/maps (4, 5), value blocks (13): values start at the record start.
 - Inline axes (2 curve, 3 map, 6 axis-point table): one count per axis, then axes, then values. Every 16-bit field starts at an even address (pad byte when needed). Counts are one byte, except an inline map with both axes 16-bit: those two counts are 16-bit little-endian (row count then column count).
 - `/FKX`: declared length (curve columns, map rows). `/FKY`: map columns. Inline map: row axis (`/SPX`) first, column axis (`/SPY`) second.
-- Shared axis (7, 8): values at record start; last number on `/SPX` (and `/SPY`) is the `/SPZ` index of a type-6 axis-point table — copy that table's address, width, conversion, and `/FKX` length.
-- A2L layouts with wider-than-byte counts: ASAM position order with `MOD_COMMON` alignment, not the one-byte rule. `S_REC_LAYOUT DAMOS` selects the one-byte layout (map's first axis is the rows). `ASCII` → 1d block of `NUMBER` bytes. `BYTE_ORDER MSB_LAST` → little-endian. DAMOS has no byte-order field; the reader stores little-endian and warns once.
+- Shared axis (7, 8): values at record start; last number on `/SPX` (and `/SPY`) is the `/SPZ` index of a type-6 axis-point table: copy that table's address, width, conversion, and `/FKX` length.
+- A2L layouts with wider-than-byte counts: ASAM position order with `MOD_COMMON` alignment, not the one-byte rule. `S_REC_LAYOUT DAMOS` selects the one-byte layout (map's first axis is the rows). `ASCII` -> 1d block of `NUMBER` bytes. `BYTE_ORDER MSB_LAST` -> little-endian. DAMOS has no byte-order field; the reader stores little-endian and warns once.
 
 ## KP output
 

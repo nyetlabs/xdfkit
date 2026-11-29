@@ -41,24 +41,47 @@ type aliasOpts struct {
 	staticAxes bool
 }
 
+// aliasHelp is the extended help for one quick converter.
+func aliasHelp(name string) string {
+	from, to := aliases[name][0], aliases[name][1]
+	opts := ""
+	extra := "Rejects input of another format.\n"
+	if from == api.XDF {
+		extra += "Reads FILE.meta.json beside the input when it exists.\n"
+	}
+	if to == api.XDF {
+		opts = "[-i image] [-m] [--static-axes] "
+		extra += "-i (--image) adds the file region. Subtract axes are live helper tables;\n--static-axes writes them as labels from the image (TunerPro before 5.00.8414).\n-m (--write-meta) also writes FILE.meta.json, without which the XDF doesn't\nconvert back exactly.\n"
+	}
+	if from == api.JSON && to == api.KP {
+		extra += "KP fields the model doesn't carry come from defaults (no --template).\n"
+	}
+	extra += "A link of this name (the release archives have them) is the same as\nxdfkit " + name + ", and takes only these options.\n"
+	usage := "usage: " + name + " "
+	if opts != "" {
+		usage += opts
+	}
+	return usage + "FILE." + from + "...\n\nWrites FILE." + to + " next to each input. An existing file is not replaced.\n" + extra
+}
+
 // runAlias converts each file to the same name with the new extension, next
 // to it. An existing file is never replaced. An XDF input reads
 // NAME.meta.json beside it when present; XDF output writes one only with -m.
 func runAlias(name string, args []string) int {
 	from, to := aliases[name][0], aliases[name][1]
 	fs := pflag.NewFlagSet(name, pflag.ContinueOnError)
+	fs.Usage = func() { fmt.Fprint(os.Stderr, aliasHelp(name)) }
 	version := fs.Bool("version", false, "print the version")
 	var opt aliasOpts
-	var image, opts, help string
+	var image string
 	if to == api.XDF {
 		fs.StringVarP(&image, "image", "i", "", "flash image")
 		fs.BoolVarP(&opt.meta, "write-meta", "m", false, "also write the metadata file")
 		fs.BoolVar(&opt.staticAxes, "static-axes", false, "write subtract axes as labels from the image")
-		opts = "[-i image] [-m] [--static-axes] "
-		help = "-i (--image) adds the file region. Subtract axes are live helper tables;\n--static-axes writes them as labels from the image (TunerPro before 5.00.8414).\n-m (--write-meta) also writes FILE.meta.json, without which the XDF doesn't\nconvert back exactly.\n"
 	}
-	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "usage: %s %sFILE.%s...\n\nWrites FILE.%s next to each input. An existing file is not replaced.\n%s", name, opts, from, to, help)
+	if isHelp(args) {
+		fs.Usage()
+		return 0
 	}
 	files, err := parse(fs, args)
 	switch {

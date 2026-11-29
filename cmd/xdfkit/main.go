@@ -21,103 +21,26 @@ import (
 	"go.nyet.org/xdfkit/lint"
 )
 
-const usage = `usage:
-  xdfkit [-f json|yaml|kp|csv|xdf] [--template orig.kp] [-i image]
-         [--meta file.meta.json] [--origin damos|a2l|handmade|detected]
-         [--tuner categories.json] [--quiet] [--force] input [output]
-  xdfkit verify [--status] file.json|file.yaml...
-  xdfkit lint -i image [--family me7|m3] [--rules RC01,RC02] [--json findings.json] input
-  xdfkit fix -i image (-o output | -n) [--rules DS01,DS02] [--only ID,...]
-             [--min-confidence high|medium|low] [--findings findings.json] input
-  xdfkit merge [--smart] [--update] [--overwrite] [-n]
-             [--description keep|fill|replace] [--comment keep|append|replace]
-             [-f json|yaml|kp|xdf] [-i image] [--meta file] [--force]
-             base [incoming] [output]
-  xdfkit kpdiff [--all] [--bytes] [--byte-limit N] a.kp [b.kp]
-  xdfkit version
-  xdfkit xdf2kp|kp2json|xdf2json|json2kp FILE...
-  xdfkit kp2xdf [-i image] [-m] FILE...
+// errUsage means the command already printed its help. The process exits 2.
+var errUsage = errors.New("usage")
 
-A single hyphen is for single-letter options, which also have long names:
--f --format, -i --image, -o --output, -n --dry-run, -m --write-meta.
-Long options take two hyphens. Options may come before or after the files.
-
-Converts between KP, A2L, DAMOS, WinOLS CSV, XDF and the model JSON or YAML;
-the input format is detected from the contents, the output format comes from
--f, else the output extension (.yml is yaml), else json. YAML is the model
-JSON in YAML syntax, with the same typed numbers and stamp. Input "-" reads
-stdin; output other than KP without an output file goes to stdout. Existing
-output files are not overwritten unless --force is given. KP output from JSON
-or YAML fills the KP fields the model doesn't carry from --template (the KP
-file the JSON came from reproduces it), else from defaults. CSV (-f csv) is
-the WinOLS map-list CSV (semicolon, Latin-1). With -i, CSV appends scanned
-cell extremes (Value min/max and Value min*1/max*1); JSON gets an extremes
-object per map. XDF output is TunerPro's format; -i sets the file region.
-"subtract" axes are live helper tables; --static-axes writes them as labels
-from the image instead (TunerPro before 5.00.8414). The definition title is
-the output file's name. An XDF output file comes with its metadata file,
-NAME.meta.json next to NAME.xdf, holding what XDF can't express. XDF input
-reads the metadata file given by --meta, else NAME.meta.json next to it if
-it exists; with it, an XDF unchanged since it was written converts back to
-the definition exactly, and edits made to it are reported. --origin records
-where a KP, XDF or CSV input's definitions came from in the model's
-provenance: damos or a2l (exported from Bosch data), handmade (made by hand;
-the default, unless an XDF's metadata file has another) or detected (found in
-the image by a program such as me7info). --tuner keeps only the maps named
-in a category table (schema 2: each category name maps to its map names)
-and the objects their axes point at, filed under the table's categories.
-
-xdf2kp, kp2xdf, kp2json, xdf2json and json2kp convert each FILE to the same
-name with the .kp, .xdf or .json extension, next to it, and reject input of
-another format. They never replace an existing file. kp2xdf's -i is the flash
-image, as above; -m also writes the metadata file, without which the XDF
-doesn't convert back exactly. json2kp fills the KP fields the model doesn't
-carry from defaults (no --template). A link named kp2xdf (the release
-archives have them) is the same as xdfkit kp2xdf, and takes only that
-command's options.
-
-verify checks each digest in a JSON or YAML file's stamp (RFC 8785 and jq -S .)
-and prints clean, edited, mixed (the digests disagree), unknown or unstamped.
-It exits 1 when a file is not clean. --status prints only that status word
-and exits 0 when the file could be read.
-
-lint checks the KP file's image axes against the flash image and prints one
-line per finding; --json also writes them as JSON ("-" for stdout). --rules
-limits the report to those rules. It exits 1 when there are findings. fix
-applies the findings that have a fix: by default those of high confidence, or
-those chosen by --only, --rules and --min-confidence. With --findings it
-applies the fixes in a (possibly edited) lint --json file instead of linting.
--o - writes to stdout; -n only reports.
-
-merge folds incoming into base. A name match (the whole key, or the id when
-the key is blank) consumes the incoming map: text is applied and a moved
-address is not appended. With no mode flag the base layout stays.
---description and --comment set that text; the default is keep. --update
-copies detected layout (address, shape, size, cell bits and signed, image
-axis address and bits), fills an empty description, appends a comment, and
-reports generator defaults it did not copy. --overwrite replaces the matched
-map and still keeps the base key and id. --smart folds copies in each file
-first: the same display with another category becomes one map in both
-categories, and another unit becomes an alternate. One file with --smart
-only folds that file. -n prints the report and writes nothing. --force only
-replaces an existing output file. XDF input reads NAME.meta.json beside each
-file; --meta overrides the base file's.
-
-kpdiff flattens decoded KP fields for sweep comparison. One file prints
-path = value lines. Two files print each field that changed (a -> b) and
-exit 1 when any remain after the noise filter. Container noise (filename,
-headerLen, endOffset, fixedHeader, headerBody, trailing) is skipped unless
---all. --bytes also lists raw byte offsets that differ, capped by
---byte-limit (default 64; 0 means all).
-`
+// command is one xdfkit subcommand and the help printed for it.
+type command struct {
+	run  func([]string) error
+	help string
+}
 
 func main() {
 	log := func(err error) {
-		if errors.Is(err, pflag.ErrHelp) {
+		switch {
+		case errors.Is(err, pflag.ErrHelp):
 			os.Exit(0)
+		case errors.Is(err, errUsage):
+			os.Exit(2)
+		default:
+			fmt.Fprintln(os.Stderr, "xdfkit:", err)
+			os.Exit(1)
 		}
-		fmt.Fprintln(os.Stderr, "xdfkit:", err)
-		os.Exit(1)
 	}
 	if name, ok := alias(os.Args[0]); ok {
 		os.Exit(runAlias(name, os.Args[1:]))
@@ -125,32 +48,102 @@ func main() {
 		fmt.Fprintf(os.Stderr, "%s: not an xdfkit conversion; the links are %s\n", name, strings.Join(slices.Sorted(maps.Keys(aliases)), ", "))
 		os.Exit(2)
 	}
-	args := os.Args[1:]
-	if len(args) > 0 {
-		if _, ok := aliases[args[0]]; ok {
-			os.Exit(runAlias(args[0], args[1:]))
-		}
-	}
-	if len(args) == 1 && (args[0] == "version" || args[0] == "--version") {
-		fmt.Println(api.Version)
-		return
-	}
-	cmds := map[string]func([]string) error{
-		"verify": verify, "lint": lintCmd, "fix": fix, "merge": mergeCmd, "kpdiff": kpdiff,
-	}
-	run := convert
-	if len(args) > 0 && cmds[args[0]] != nil {
-		run, args = cmds[args[0]], args[1:]
-	}
-	if err := run(args); err != nil {
+	if err := dispatch(os.Args[1:]); err != nil {
 		log(err)
 	}
 }
 
-func newFlags(name string) *pflag.FlagSet {
+// commands are the named subcommands. convert is also the default when the
+// first argument is not one of these.
+var commands = map[string]command{
+	"convert": {convert, helpConvert},
+	"verify":  {verify, helpVerify},
+	"lint":    {lintCmd, helpLint},
+	"fix":     {fix, helpFix},
+	"merge":   {mergeCmd, helpMerge},
+	"kpdiff":  {kpdiff, helpKpdiff},
+	"version": {versionCmd, helpVersion},
+}
+
+// dispatch runs one invocation. No arguments, or --help, -h or help with no
+// subcommand, prints the syntax. A subcommand's own help is printed for
+// --help, -h, help, or a missing required argument.
+func dispatch(args []string) error {
+	if len(args) > 0 {
+		if _, ok := aliases[args[0]]; ok {
+			os.Exit(runAlias(args[0], args[1:]))
+		}
+		if args[0] == "--version" {
+			args = append([]string{"version"}, args[1:]...)
+		}
+		if args[0] == "help" {
+			return helpCommand(args[1:])
+		}
+		if c, ok := commands[args[0]]; ok {
+			if isHelp(args[1:]) {
+				return printHelp(c.help, nil)
+			}
+			return c.run(args[1:])
+		}
+	}
+	if len(args) == 0 {
+		return printHelp(syntax, errUsage)
+	}
+	if isHelp(args) {
+		return printHelp(syntax, nil)
+	}
+	return convert(args)
+}
+
+// helpCommand prints the syntax, or one command's help when named.
+func helpCommand(args []string) error {
+	if len(args) == 0 || (len(args) == 1 && isHelpToken(args[0])) {
+		return printHelp(syntax, nil)
+	}
+	if len(args) == 1 {
+		if c, ok := commands[args[0]]; ok {
+			return printHelp(c.help, nil)
+		}
+		if _, ok := aliases[args[0]]; ok {
+			return printHelp(aliasHelp(args[0]), nil)
+		}
+		fmt.Fprintf(os.Stderr, "xdfkit: unknown command %q\n", args[0])
+	}
+	return printHelp(syntax, errUsage)
+}
+
+func printHelp(text string, err error) error {
+	fmt.Fprint(os.Stderr, text)
+	return err
+}
+
+func isHelpToken(a string) bool {
+	return a == "help" || a == "-h" || a == "--help"
+}
+
+// isHelp reports whether args asks for help. A "--" ends the search, so a
+// file named help can be passed after it.
+func isHelp(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		if isHelpToken(a) {
+			return true
+		}
+	}
+	return false
+}
+
+func newFlags(name, help string) *pflag.FlagSet {
 	fs := pflag.NewFlagSet(name, pflag.ContinueOnError)
-	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	fs.Usage = func() { fmt.Fprint(os.Stderr, help) }
 	return fs
+}
+
+func usageErr(fs *pflag.FlagSet) error {
+	fs.Usage()
+	return errUsage
 }
 
 // parse parses options anywhere among the arguments and returns the others.
@@ -180,8 +173,21 @@ func list(s string) []string {
 	return strings.Split(s, ",")
 }
 
+func versionCmd(args []string) error {
+	fs := newFlags("version", helpVersion)
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 0 {
+		return usageErr(fs)
+	}
+	fmt.Println(api.Version)
+	return nil
+}
+
 func lintCmd(args []string) error {
-	fs := newFlags("lint")
+	fs := newFlags("lint", helpLint)
 	image := fs.StringP("image", "i", "", "flash image")
 	family := fs.String("family", "", "ECU family: me7 or m3 (default: from the image)")
 	rules := fs.String("rules", "", "comma-separated rules to report (default: all)")
@@ -192,8 +198,7 @@ func lintCmd(args []string) error {
 		return err
 	}
 	if len(pos) != 1 || *image == "" {
-		fs.Usage()
-		os.Exit(2)
+		return usageErr(fs)
 	}
 	data, err := readInput(pos[0])
 	if err != nil {
@@ -228,7 +233,7 @@ func lintCmd(args []string) error {
 }
 
 func fix(args []string) error {
-	fs := newFlags("fix")
+	fs := newFlags("fix", helpFix)
 	image := fs.StringP("image", "i", "", "flash image")
 	family := fs.String("family", "", "ECU family: me7 or m3 (default: from the image)")
 	out := fs.StringP("output", "o", "", "output file")
@@ -243,8 +248,7 @@ func fix(args []string) error {
 		return err
 	}
 	if len(pos) != 1 || (*out == "") == !*dry || (*image == "" && *findings == "") {
-		fs.Usage()
-		os.Exit(2)
+		return usageErr(fs)
 	}
 	data, err := readInput(pos[0])
 	if err != nil {
@@ -317,7 +321,7 @@ func warn(name string, ws []string) {
 }
 
 func mergeCmd(args []string) error {
-	fs := newFlags("merge")
+	fs := newFlags("merge", helpMerge)
 	smart := fs.Bool("smart", false, "fold copies into categories or alternates")
 	update := fs.Bool("update", false, "copy detected layout from incoming")
 	overwrite := fs.Bool("overwrite", false, "replace a matched map")
@@ -334,8 +338,7 @@ func mergeCmd(args []string) error {
 		return err
 	}
 	if len(pos) < 1 || len(pos) > 3 || len(pos) == 1 && !*smart {
-		fs.Usage()
-		os.Exit(2)
+		return usageErr(fs)
 	}
 	basePath, inPath, out := pos[0], "", ""
 	if len(pos) >= 2 {
@@ -422,7 +425,7 @@ func mergeCmd(args []string) error {
 }
 
 func convert(args []string) error {
-	fs := newFlags("xdfkit")
+	fs := newFlags("xdfkit", helpConvert)
 	format := fs.StringP("format", "f", "", "output format: json, yaml, kp, csv or xdf")
 	force := fs.Bool("force", false, "overwrite an existing output file")
 	template := fs.String("template", "", "KP file supplying the fields the model doesn't carry")
@@ -437,8 +440,7 @@ func convert(args []string) error {
 		return err
 	}
 	if len(pos) < 1 || len(pos) > 2 {
-		fs.Usage()
-		os.Exit(2)
+		return usageErr(fs)
 	}
 	in, out := pos[0], ""
 	if len(pos) == 2 {
@@ -540,7 +542,7 @@ func writeConverted(out string, b, meta []byte, force bool) error {
 }
 
 func kpdiff(args []string) error {
-	fs := newFlags("kpdiff")
+	fs := newFlags("kpdiff", helpKpdiff)
 	all := fs.Bool("all", false, "include container noise fields")
 	bytesFlag := fs.Bool("bytes", false, "also list raw byte offsets that differ")
 	byteLimit := fs.Int("byte-limit", 64, "max byte diffs to print; 0 means all")
@@ -549,7 +551,7 @@ func kpdiff(args []string) error {
 		return err
 	}
 	if len(files) < 1 || len(files) > 2 {
-		return errors.New("kpdiff: need one or two KP files")
+		return usageErr(fs)
 	}
 	raw := make([][]byte, len(files))
 	flat := make([]map[string]string, len(files))
@@ -596,14 +598,14 @@ func kpdiff(args []string) error {
 }
 
 func verify(args []string) error {
-	fs := newFlags("verify")
+	fs := newFlags("verify", helpVerify)
 	statusOnly := fs.Bool("status", false, "print only the status word")
 	files, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(files) == 0 {
-		return errors.New("verify: no files")
+		return usageErr(fs)
 	}
 	bad := false
 	for _, name := range files {

@@ -168,6 +168,7 @@ func TestAliasConvert(t *testing.T) {
 		{"kp2xdf", []string{"-i"}, 2},
 		{"kp2json", []string{"-m", kp}, 2},
 		{"kp2xdf", []string{"-h"}, 0},
+		{"kp2xdf", []string{"help"}, 0},
 		{"kp2xdf", []string{"--help"}, 0},
 		{"kp2xdf", []string{"--version"}, 0},
 	} {
