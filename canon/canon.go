@@ -1,5 +1,7 @@
-// Package canon prints JSON exactly as `jq -S .` (jq 1.7 or later) does, and
-// computes and checks the edit stamp described in docs/stamp-and-metadata.md.
+// Package canon prints canonical JSON (C(doc)) and computes and checks the
+// edit stamp described in docs/stamp-and-metadata.md. Layout matches
+// `jq -S .` (2-space indent, sorted keys); typed float spelling may use
+// scientific E form when that is shorter than plain digits.
 package canon
 
 import (
@@ -8,7 +10,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"math"
 	"reflect"
 	"sort"
 	"strconv"
@@ -185,23 +186,19 @@ func decode(data []byte) (any, error) {
 	return t, nil
 }
 
-// respell rewrites exponent literals from MarshalJSON output and json.Number
-// values the way jq 1.8 prints them: plain digits at 1e21 and above, and
-// shortest digits with "E-n" below 1e-6.
+// respell rewrites a json.Number to typed float spelling when it is not a
+// plain integer literal. Exponents and decimals pick the shorter of plain
+// digits and scientific E form (see float).
 func respell(n json.Number) (json.Number, error) {
 	s := string(n)
-	if !strings.ContainsAny(s, "eE") {
+	if !strings.ContainsAny(s, ".eE") {
 		return n, nil
 	}
 	f, err := strconv.ParseFloat(s, 64)
 	if err != nil {
 		return n, err
 	}
-	if math.Abs(f) >= 1 {
-		return json.Number(strconv.FormatFloat(f, 'f', -1, 64)), nil
-	}
-	mant, exp, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, 64), "e-")
-	return json.Number(mant + "E-" + strings.TrimLeft(exp, "0")), nil
+	return float(f, 64)
 }
 
 func normalize(t any) (any, error) {

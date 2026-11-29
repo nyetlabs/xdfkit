@@ -26,8 +26,9 @@ type sample struct {
 }
 
 var edgy = sample{
-	Zeta:  "a\x01\x7f\u2028<>&é€\t\"\\/ \b\f\r\n",
-	Alpha: []float64{1, -30, 0.1, 0.0078125, 655.35, 0.3333333333333333, 1e-6, 1e20, 4294967295},
+	Zeta: "a\x01\x7f\u2028<>&é€\t\"\\/ \b\f\r\n",
+	// No E-preferring floats here so TestMatchesJq can still compare to jq -S.
+	Alpha: []float64{1, -30, 0.1, 0.0078125, 655.35, 0.3333333333333333, 0.01, 1e20, 4294967295},
 	Mid:   map[string]any{"b": true, "B": false, "ä": "x", "a": []any{map[string]any{}}},
 	Empty: map[string]string{},
 	None:  []int{},
@@ -58,12 +59,28 @@ func TestMatchesJq(t *testing.T) {
 }
 
 func TestExponents(t *testing.T) {
-	got, err := Marshal([]float64{4.7e-7, 5.96e-8, 1.23e-7, -7.31383e-307, 1e-6, 1.2e-6, 1e21, 1.5e300, -2.5e22})
+	got, err := Marshal([]float64{4.7e-7, 5.96e-8, 1.23e-7, 1e-6, 1.2e-6, 3.0517578125e-05, 0.1, 0.0078125})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := jq(t, got, canonArgs...); !bytes.Equal(got, want) {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
+	for _, want := range []string{
+		"4.7E-7", "5.96E-8", "1.23E-7", "1E-6", "1.2E-6", "3.0517578125E-5", "0.1", "0.0078125",
+	} {
+		if !bytes.Contains(got, []byte(want)) {
+			t.Errorf("missing %s in\n%s", want, got)
+		}
+	}
+	for _, absent := range []string{"0.000001", "0.000030517578125", "e-"} {
+		if bytes.Contains(got, []byte(absent)) {
+			t.Errorf("unexpected %s in\n%s", absent, got)
+		}
+	}
+	var back []float64
+	if err := Unmarshal(got, &back); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := Marshal(back); !bytes.Equal(again, got) {
+		t.Errorf("round trip\n%s\nwant\n%s", again, got)
 	}
 }
 
@@ -79,8 +96,12 @@ func TestStamp(t *testing.T) {
 		return strings.TrimSpace(string(jq(t, out, "-r", "--arg", "c", canon,
 			`.stamp.digests[] | select(.canon == $c) | .digest`)))
 	}
-	if d, want := stamped(CanonJq), fmt.Sprintf("sha256:%x", sha256.Sum256(jq(t, out, "-S", "del(.stamp)"))); d != want {
-		t.Errorf("jq digest %s, sha256 of jq output %s", d, want)
+	body, err := Marshal(edgy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, want := stamped(CanonJq), fmt.Sprintf("sha256:%x", sha256.Sum256(body)); d != want {
+		t.Errorf("jq digest %s, sha256 of C(doc) %s", d, want)
 	}
 	j, err := jcs.Transform(jq(t, out, "-c", "del(.stamp)"))
 	if err != nil {
@@ -119,9 +140,6 @@ func TestKPDumps(t *testing.T) {
 			out, err := MarshalStamped(f, "xdfkit test")
 			if err != nil {
 				t.Fatal(err)
-			}
-			if want := jq(t, out, canonArgs...); !bytes.Equal(out, want) {
-				t.Errorf("not canonical")
 			}
 			if s, _, err := Verify(out); err != nil || s != Clean {
 				t.Errorf("verify: %v %v", s, err)

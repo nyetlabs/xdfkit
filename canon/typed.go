@@ -201,8 +201,10 @@ func mapKey(k reflect.Value) (string, error) {
 	return "", fmt.Errorf("canon: can't encode map key %s", k.Type())
 }
 
-// float spells a float as jq 1.8 reprints it: whole values with ".0", plain
-// shortest digits from 1e-6 up, and "E-n" below.
+// float spells a float for C(doc): whole values with ".0"; otherwise the
+// shorter of plain digits and scientific "E" form (capital E, no leading
+// zeros in the exponent). JSON allows either; this prefers E when it is
+// strictly shorter so factors like 3.05E-5 stay compact.
 func float(f float64, bits int) (json.Number, error) {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return "", fmt.Errorf("canon: %v is not a JSON number", f)
@@ -210,11 +212,30 @@ func float(f float64, bits int) (json.Number, error) {
 	if f == math.Trunc(f) {
 		return json.Number(strconv.FormatFloat(f, 'f', -1, bits) + ".0"), nil
 	}
-	if math.Abs(f) >= 1e-6 {
-		return json.Number(strconv.FormatFloat(f, 'f', -1, bits)), nil
+	plain := strconv.FormatFloat(f, 'f', -1, bits)
+	sci := sciForm(f, bits)
+	if len(sci) < len(plain) {
+		return json.Number(sci), nil
 	}
-	mant, exp, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, bits), "e-")
-	return json.Number(mant + "E-" + strings.TrimLeft(exp, "0")), nil
+	return json.Number(plain), nil
+}
+
+// sciForm is FormatFloat 'e' with capital E and no leading zeros in the
+// exponent (1.2E-6, not 1.2e-06).
+func sciForm(f float64, bits int) string {
+	s := strconv.FormatFloat(f, 'e', -1, bits)
+	s = strings.Replace(s, "e", "E", 1)
+	if i := strings.IndexByte(s, 'E'); i >= 0 && i+2 < len(s) {
+		sign := s[i+1]
+		if sign == '+' || sign == '-' {
+			exp := strings.TrimLeft(s[i+2:], "0")
+			if exp == "" {
+				exp = "0"
+			}
+			return s[:i+2] + exp
+		}
+	}
+	return s
 }
 
 // Unmarshal decodes JSON into v, guided by v's type. Integer fields accept any

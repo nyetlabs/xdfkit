@@ -1,21 +1,21 @@
 # Edit stamp and XDF metadata file
 
-Every JSON and XDF output carries a stamp that tells whether its data was hand edited since xdfkit wrote it. XDF output comes with a metadata file holding what XDF can't represent. JSON is written in `jq -S .` form. Default output names replace the input's extension (`foo.kp` → `foo.xdf`, `foo.json`). The XDF metadata file is `foo.meta.json` next to `foo.xdf`.
+Every JSON and XDF output carries a stamp that tells whether its data was hand edited since xdfkit wrote it. XDF output comes with a metadata file holding what XDF can't represent. JSON is written in xdfkit canonical form `C(doc)`. Default output names replace the input's extension (`foo.kp` → `foo.xdf`, `foo.json`). The XDF metadata file is `foo.meta.json` next to `foo.xdf`.
 
 ## Canonical text
 
-- `C(doc)` is exactly what `jq -S .` prints: 2-space indent, keys sorted by code point, UTF-8 without escaping non-ASCII, one trailing newline.
-- `canon/` computes `C` without calling jq; tests require identical bytes from real jq.
-- Numbers follow Go types (Typed numbers). Exponents below 1e-6 use jq 1.8's spelling (`4.7E-7`). Hand-checking the `jq -S .` digest needs jq 1.8+. RFC 8785 is unaffected.
+- `C(doc)` matches `jq -S .` layout: 2-space indent, keys sorted by code point, UTF-8 without escaping non-ASCII, one trailing newline.
+- Numbers follow Go types (Typed numbers). Scientific `E` form is used when it is strictly shorter than plain digits (`3.05E-5`, not `0.0000305`). jq 1.8 may reprint those as decimals; that spelling difference alone is `mixed` under the `jq -S .` digest. RFC 8785 compares by value and is unaffected.
+- `canon/` computes `C` without calling jq. Layout tests may still compare to jq when the document has no E-preferring floats.
 - Addresses stay below 2^53.
 
 ## Typed numbers
 
 Implemented in `canon/typed.go`. Tags and YAML edge cases: `go doc go.nyet.org/xdfkit/canon`.
 
-- Writing: integers as integer literals; floats as shortest round-trip decimals with `.0` on whole values; jq 1.8 exponent form below 1e-6.
-- Reading: integer fields accept any exact whole literal in range; other values error with the JSON path. Floats accept any number. Unknown fields are errors, except top-level `stamp`.
-- A respelled number (`1` as `1.0`) is `mixed` under the jq digest but still converts. YAML keeps number spellings node for node.
+- Writing: integers as integer literals; whole floats with `.0`; other floats as the shorter of plain digits and scientific `E` form (capital E, no leading zeros in the exponent).
+- Reading: integer fields accept any exact whole literal in range; other values error with the JSON path. Floats accept any number. Decimals and exponents are respelled to the typed form on normalize. Unknown fields are errors, except top-level `stamp`.
+- A respelled number (`1` as `1.0`, or `0.000031` as `3.1E-5`) is `mixed` under the jq digest but still converts. YAML keeps number spellings node for node.
 
 ## Stamp
 
@@ -35,12 +35,13 @@ Implemented in `canon/typed.go`. Tags and YAML edge cases: `go doc go.nyet.org/x
 ```
 
 ```sh
-jq -S 'del(.stamp)' file.json | shasum -a 256
+# jq digest is over C(doc) as xdfkit wrote it (not raw jq -S reprint):
 jq -r '.stamp.digests[] | select(.canon == "jq -S .") | .digest' file.json
+xdfkit verify file.json
 ```
 
 - `xdfkit verify file` prints `clean`, `edited`, `mixed`, `unknown`, or `unstamped`; exits 1 when not clean. `--status` prints only the word. `edited` loads without warning; `mixed` and `unknown` need a look.
-- An edit is any value change, added or removed key, or reordered array. Whitespace and key order count under neither digest. Number respelling counts only under `jq -S .` (`mixed`).
+- An edit is any value change, added or removed key, or reordered array. Whitespace and key order count under neither digest. Number respelling (including jq reprinting E as decimals) counts only under `jq -S .` (`mixed`).
 - The stamp detects hand edits, not tampering.
 
 ### XDF stamp
