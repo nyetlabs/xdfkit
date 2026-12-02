@@ -4,7 +4,7 @@
 
 ## What tests read
 
-- `images/<part>/NAME.bin`, `<part>` the first 9 characters of the part number. Stem is `PART-VERSION` (optional `-label`); see the ecu-corpus README. Named from `testdata/archive/ecuxplot/images.tsv` (`internal/corpus.ArchiveImage`). `8N0906018CB` uses the bin in that archive: the corpus image of that part is different software.
+- `images/<part>/NAME.bin`. `<part>` is the part number with a trailing letter index removed (`8N0906018` for `8N0906018CH-0005`). A digit after that 9-character base stays (`0261208376`). Stem is `PART-VERSION` (optional `-label`); see the ecu-corpus README. Named from `testdata/archive/ecuxplot/images.tsv` (`internal/corpus.ArchiveImage`). `8N0906018CB` uses the bin in that archive: the corpus image of that part is different software.
 - `categories.json` (schema 2: each category name maps to its map names; `model.md`), checked by `model.TestCorpusCategoryTable` against `model/categories.schema.json`.
 - `corpus.tsv`. `internal/corpus.TestImages` checks every row's size and SHA-256 against `images/<part>/`. Lookups are by name or SHA-256.
 

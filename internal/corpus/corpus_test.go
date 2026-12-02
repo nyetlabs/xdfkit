@@ -7,6 +7,20 @@ import (
 	"testing"
 )
 
+func TestGroup(t *testing.T) {
+	cases := []struct{ name, group string }{
+		{"8N0906018CH-0005", "8N0906018"},
+		{"0261208376-299BFK41", "0261208376"},
+		{"0261204790-61103602", "0261204790"},
+		{"SHORT-1", "SHORT"},
+	}
+	for _, c := range cases {
+		if got := Group(c.name); got != c.group {
+			t.Errorf("%s: %s, want %s", c.name, got, c.group)
+		}
+	}
+}
+
 // TestImages checks every manifest row against its image, which also proves
 // the corpus fetch in CI.
 func TestImages(t *testing.T) {

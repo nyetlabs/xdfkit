@@ -67,11 +67,13 @@ func Open(t testing.TB) *Corpus {
 	return c
 }
 
-// Group is the images/ subdirectory for a manifest name: the first 9 characters
-// of the part number (the stem up to '-'). A shorter part is its own directory.
+// Group is the images/ subdirectory for a manifest name: the part number with
+// a trailing letter index removed. 8N0906018CH-0005 is 8N0906018. A digit
+// after that 9-character base is part of the number, so 0261208376-299BFK41
+// stays 0261208376. A shorter part is its own directory.
 func Group(name string) string {
 	part, _, _ := strings.Cut(name, "-")
-	if len(part) > 9 {
+	if len(part) > 9 && part[9] >= 'A' && part[9] <= 'Z' {
 		return part[:9]
 	}
 	return part
