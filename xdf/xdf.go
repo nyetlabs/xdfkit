@@ -6,7 +6,8 @@
 // Windows-1252. Float cells get TunerPro's float type flag; float table/axis
 // cells with a non-identity conversion fail the write. A category repeated by
 // name keeps its objects. An image axis whose axis points are another curve
-// links to it. The axis mirror flag is ignored.
+// links to it. The axis mirror flag is ignored. A set model checksum is one
+// XDFCHECKSUM after the tables and live helpers (docs/model.md).
 package xdf
 
 import (
@@ -266,6 +267,13 @@ func write(m *model.Model, image []byte, title string, labels bool) ([]byte, err
 	}
 	for _, k := range helperOrder {
 		d.Objects = append(d.Objects, helpers[k])
+	}
+	if m.Checksum != nil {
+		cs, err := checksumElement(m.Checksum, hnext+1)
+		if err != nil {
+			return nil, err
+		}
+		d.Objects = append(d.Objects, cs)
 	}
 	var b bytes.Buffer
 	e := xml.NewEncoder(&b)

@@ -24,6 +24,7 @@ flowchart LR
   jsonin["JSON / YAML"] --> model
   a2l["A2L"] --> model
   damos["DAMOS"] --> model
+  csvin["WinOLS CSV"] --> model
   model(("model"))
   model --> kpout["WinOLS KP"]
   model --> xdfout["TunerPro XDF"]

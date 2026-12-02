@@ -21,6 +21,7 @@ type Model struct {
 	Schema     string      `json:"schema" doc:"Schema version." enum:"xdfkit-model/1"`
 	Provenance *Provenance `json:"provenance,omitempty" doc:"Where the definition was converted from."`
 	Project    Project     `json:"project,omitzero" doc:"Project metadata."`
+	Checksum   *Checksum   `json:"checksum,omitempty" doc:"TunerPro checksum plug-in, slot, and index. Optional. The caller supplies them. KP and CSV output ignore it."`
 	Categories []*Category `json:"categories,omitempty" doc:"Categories (KP folders, XDF categories), referenced by id from objects."`
 	Objects    []*Object   `json:"objects" doc:"Map definitions, in source order."`
 }
@@ -64,6 +65,15 @@ var Origins = []string{"damos", "a2l", "handmade", "detected"}
 type Project struct {
 	Name    string `json:"name,omitempty" doc:"Project name."`
 	Version string `json:"version,omitempty" doc:"Project version."`
+}
+
+// Checksum names the TunerPro plug-in that corrects the image, the slot that
+// plug-in reports, and the index that plug-in is called with. Optional. The
+// caller supplies the values. KP and CSV output ignore it.
+type Checksum struct {
+	Module string `json:"module" doc:"Plug-in id, a GUID in braces." pattern:"^\\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\}$"`
+	Slot   string `json:"slot" doc:"Slot id the plug-in reports."`
+	Index  int    `json:"index" doc:"Index written as the XDF calculationmethod. The caller supplies it."`
 }
 
 // Category is a named group of objects.

@@ -16,8 +16,9 @@ import (
 	"go.nyet.org/xdfkit/model"
 )
 
-// rdoc is the part of an XDF the reader uses. Other elements, including
-// TunerPro's own additions, are ignored.
+// rdoc is the part of an XDF the reader uses. An XDFCHECKSUM with a GUID
+// module and a hex calculationmethod is stored on the model. Other elements,
+// including TunerPro's own additions, are ignored.
 type rdoc struct {
 	XMLName xml.Name `xml:"XDFFORMAT"`
 	Header  struct {
@@ -36,11 +37,12 @@ type rdoc struct {
 // embedded raxis.
 type robject struct {
 	XMLName     xml.Name
-	UniqueID    string        `xml:"uniqueid,attr"`
-	VisLevel    string        `xml:"vislevel,attr"`
-	Title       string        `xml:"title"`
-	Description string        `xml:"description"`
-	CategoryMem []categoryMem `xml:"CATEGORYMEM"`
+	UniqueID    string          `xml:"uniqueid,attr"`
+	VisLevel    string          `xml:"vislevel,attr"`
+	Title       string          `xml:"title"`
+	Description string          `xml:"description"`
+	CategoryMem []categoryMem   `xml:"CATEGORYMEM"`
+	Region      *checksumRegion `xml:"REGION"`
 	raxis
 	Axes []raxis `xml:"XDFAXIS"`
 }
@@ -131,6 +133,18 @@ func view(b []byte) (m *model.Model, uids, warnings []string, folds map[string]s
 	ignored := map[string]int{}
 	for i := range d.Objects {
 		r := &d.Objects[i]
+		if r.XMLName.Local == "XDFCHECKSUM" {
+			cs, warn, ok := checksumFrom(r)
+			switch {
+			case ok && m.Checksum == nil:
+				m.Checksum = cs
+			case ok:
+				warnings = append(warnings, csumName(r)+": ignored")
+			default:
+				warnings = append(warnings, warn)
+			}
+			continue
+		}
 		if r.XMLName.Local != "XDFTABLE" && r.XMLName.Local != "XDFCONSTANT" {
 			ignored[r.XMLName.Local]++
 			continue

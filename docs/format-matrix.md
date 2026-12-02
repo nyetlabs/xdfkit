@@ -13,7 +13,7 @@ Legend: `Y` supported, `P` partial or lossy, `N` not supported, `?` unconfirmed,
 | Identity | Project / ECU metadata | P | P | Y | P | P | P | Y |
 | Addressing | File offset | Y | Y | N | N | Y | P | Y |
 | Addressing | Memory segments | N | N | Y | ? | P | N | Y |
-| Addressing | Checksum definition | N | N | P | N | Y | N | Y |
+| Addressing | Checksum definition | N | N | P | N | Y | Y | Y |
 | Addressing | Search signature | Y | Y | N | N | N | N | Y |
 | Data layout | Single value / 1D / 2D | Y | Y | Y | Y | Y | Y | Y |
 | Data layout | 3D and higher | N | N | Y | N | N | N | Y |
@@ -56,7 +56,7 @@ Names and limits for the rows above:
 - Project / ECU metadata. KP: name and version. A2L: `PROJECT` / `HEADER` / `MODULE` / `MOD_PAR`. XDF: title, description, author. Model: name and version.
 - File offset. Model `address` is a file offset. A2L/DAMOS lower the ECU address into `address` and keep it as optional `cpu`. WinOLS CSV/JSON may supply `StartAddr.Cpu` / `DataAddr.Cpu`. XDF uses file offsets (`baseoffset` on the region). Segment lists remain target.
 - Memory segments. A2L `MEMORY_SEGMENT`. XDF `REGION` is a size only.
-- Checksum definition. KP: separate WinOLS modules. A2L: vendor `IF_DATA`. XDF `CHECKSUM` plugin.
+- Checksum definition. KP: separate WinOLS modules. A2L: vendor `IF_DATA`. XDF `XDFCHECKSUM`: model `checksum` (`module`, `slot`, `index`; `model.md`).
 - Search signature. KP per map and axis; not in the model (axis `signature` is a different marker byte). Target keeps it.
 - Single value / 1D / 2D. A2L `VALUE` / `CURVE` / `MAP`. DAMOS Festwert / Kennlinie / Kennfeld. XDF `CONSTANT` / `TABLE`. Model `value` / `1d` / `2d`.
 - 3D and higher. A2L `CUBOID`, `CUBE_4`, `CUBE_5`.
@@ -94,5 +94,5 @@ Names and limits for the rows above:
 | A2L | 31 | 2 | 6 | 0 |
 | DAMOS | 13 | 2 | 9 | 15 |
 | XDF | 23 | 10 | 6 | 0 |
-| Model (schema 1) | 18 | 6 | 16 | 0 |
+| Model (schema 1) | 19 | 6 | 15 | 0 |
 | Model (target) | 39 | 0 | 1 | 0 |

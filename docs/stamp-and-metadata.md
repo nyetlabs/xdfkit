@@ -91,6 +91,7 @@ Implemented in `xdf/meta.go` (`xdf.Meta`, `xdf.Read`).
 - Missing `mmedtypeflags` on a wider cell: endian from `DEFAULTS lsbfirst`, else little-endian.
 - Missing `mmedaddress` → address 0. `min`/`max` kept only when they differ from the writer's invented range.
 - Image axes: location present; label axes: ordinal (dropped at ≤1 label). Non-UTF-8 input read as Windows-1252.
+- One `XDFCHECKSUM`: `pluginmoduleid` becomes `checksum.module` (braced lowercase GUID), `title` becomes `checksum.slot`, and `calculationmethod` becomes `checksum.index`. A module that is not a GUID, or a method that is not hex, warns and that element is unused. Further checksums warn. `checksum` sits outside `objects`, so it rides the `model` patch (`model.md`).
 
 ### Categories and alternates
 

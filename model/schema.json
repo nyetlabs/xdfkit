@@ -129,6 +129,30 @@
       ],
       "type": "object"
     },
+    "Checksum": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "description": "Index written as the XDF calculationmethod. The caller supplies it.",
+          "type": "integer"
+        },
+        "module": {
+          "description": "Plug-in id, a GUID in braces.",
+          "pattern": "^\\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\}$",
+          "type": "string"
+        },
+        "slot": {
+          "description": "Slot id the plug-in reports.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "module",
+        "slot",
+        "index"
+      ],
+      "type": "object"
+    },
     "Conversion": {
       "additionalProperties": false,
       "properties": {
@@ -527,6 +551,10 @@
         "$ref": "#/$defs/Category"
       },
       "type": "array"
+    },
+    "checksum": {
+      "$ref": "#/$defs/Checksum",
+      "description": "TunerPro checksum plug-in, slot, and index. Optional. The caller supplies them. KP and CSV output ignore it."
     },
     "objects": {
       "description": "Map definitions, in source order.",

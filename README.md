@@ -1,6 +1,6 @@
 # xdfkit
 
-A command-line converter between ECU map definition formats: WinOLS map packs (KP), TunerPro XDF, JSON and YAML. It also finds and fixes common axis mistakes in KP files by checking them against the flash image.
+A command-line converter between ECU map definition formats: WinOLS map packs (KP), A2L, DAMOS, TunerPro XDF, WinOLS CSV, JSON and YAML. It also finds and fixes common axis mistakes in KP files by checking them against the flash image.
 
 ## Install
 
@@ -25,7 +25,7 @@ make build && sudo make install
 | DAMOS `.dam` | yes | | ASAP2DAM text |
 | TunerPro XDF | yes | yes | Converts back unchanged with its `.meta.json` |
 | JSON, YAML | yes | yes | Editable by hand; edits are detected |
-| CSV map list | | yes | For spreadsheets |
+| CSV map list | yes | yes | WinOLS map list, for spreadsheets |
 
 ## Usage
 

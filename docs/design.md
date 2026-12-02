@@ -13,6 +13,7 @@ Converts map definitions between WinOLS KP, WinOLS CSV, A2L, DAMOS, TunerPro XDF
     - KP orientation kept; axis backwards (bBackwards) not applied. `vislevel` on each table/constant (model level, or 2 when unmarked).
     - Linked image axes get `embedinfo type="3"` when a matching curve exists.
     - Add/subtract axes are live helpers by default; backwards is static labels; `--static-axes` forces labels (`stamp-and-metadata.md`, Live helpers; formulas in `kp-format.md`).
+    - Optional `checksum` is one `XDFCHECKSUM` after the tables and live helpers (`model.md`).
   - CSV: WinOLS map-list export via `olscsv/` (`xdfkit -f csv`). Semicolon, CRLF, Latin-1 as needed. Detected when the first line starts with `Name;IdName;FolderName`. Lossy: UI-only columns (ViewMode, RWin, SkipBytes, …) are omitted or defaulted on write; folders become model categories. With `-i`, appends scanned cell extremes (`Value min` / `Value max` / `Value min*1` / `Value max*1`); does not fill `ValueRangeMin`/`Max`. A read ignores those trailing columns. WinOLS also exports the same columns as JSON (`{"maps":[...]}`); used as a field oracle alongside CSV (`kp-format.md`).
   - Edit stamp on every JSON output (model and metadata file): `stamp-and-metadata.md`. With `-i` on JSON output, each object gains optional `extremes` (`model.md`).
 - Inputs: KP 1xx and non-hybrid 2xx/3xx (as ecuxplot mapdump); V2 hybrids (245-class), 5xx, and 8xx read-only (`kp-format.md`); A2L; DAMOS `.dam`; WinOLS CSV; JSON/YAML; XDF with metadata file if present.
@@ -55,15 +56,18 @@ flowchart LR
     damIn["DAMOS .dam"] --> damReader
     jsonIn["JSON or YAML"] --> jsonReader
     xdfIn["XDF with metadata file"] --> xdfReader
+    csvIn["WinOLS CSV"] --> csvReader
     kpReader --> model
     a2lReader --> model
     damReader --> model
     jsonReader --> model
     xdfReader --> model
+    csvReader --> model
     model["Canonical model"] --> jsonWriter
     jsonWriter --> jsonOut["JSON lossless, or YAML"]
     model --> lowerKp["KP lowering"] --> kpWriter --> kpOut["KP (2.24)"]
     model --> lowerXdf["XDF lowering"] --> xdfWriter --> xdfOut[XDF]
+    model --> csvWriter --> csvOut["CSV map list"]
 ```
 
 - Model: `model.md`. Schema 1 inlines axes and conversion. No per-source residue; KP writer fills gaps from a template or defaults.
