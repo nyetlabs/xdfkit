@@ -81,7 +81,7 @@ func (m *Map) codeOLS5(c *codec) {
 	c.i32(&m.Width)
 	c.i32(&m.Radix)
 	c.i32(&m.FolderID)
-	c.str(&m.ID)
+	c.strOLS5ID(&m.ID)
 	for i := range ex.IDPad4 {
 		c.i32(&ex.IDPad4[i])
 	}
@@ -396,6 +396,19 @@ func ols5NameAt(b []byte, i int) bool {
 		}
 	}
 	return true
+}
+
+// strOLS5ID reads Map.ID. Length 0 still has a trailing NUL (unlike Comment);
+// negative empty lengths follow strOpt unchanged.
+func (c *codec) strOLS5ID(p *string) {
+	var n int32
+	if c.pos+4 <= len(c.b) {
+		n = int32(binary.LittleEndian.Uint32(c.b[c.pos:]))
+	}
+	c.str(p)
+	if n == 0 && c.pos < len(c.b) && c.b[c.pos] == 0 {
+		c.take(1)
+	}
 }
 
 func (c *codec) strOLS5Name(p *string) {

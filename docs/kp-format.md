@@ -1,6 +1,6 @@
 # KP format
 
-WinOLS map pack (`*.kp`), read and written by `kp/`. Integers are little-endian. A string is an int32 byte count, that many ISO-8859-15 bytes, and a NUL. A zero count has no NUL.
+WinOLS map pack (`*.kp`), read and written by `kp/`. Integers are little-endian. A string is an int32 byte count, that many ISO-8859-15 bytes, and a NUL. A zero count has no NUL, except OLS5 map `ID` (see 8xx).
 
 The Go structs are the record layouts. `kp/codec.go` walks fields in declaration order (tag grammar at the top of that file). JSON names are those fields with a lower-case first letter (`kp-defaults.json`, `model.md`). File, Project and Folder always use that walk. 5xx and 8xx use a hand walk for Map and Axis (`kp/ols5.go`); their `kp` tags are not the source of truth for those series.
 
@@ -38,6 +38,8 @@ Trailer and `MarkedExtra` lengths follow the tens band (`id/10`):
 ### 8xx (samples 839, 855)
 
 Unconfirmed details in `kp/ols5.go`, `kp/header8xx.go`: name/version trailers 105/109; EndTag ends in `02 00 00 00` then a printable project name (first four bytes vary); eight bytes between zip and `MapsTag`; folder blob; axis `TailPad` `0,0,-1,0,0`; `MarkedExtra` scanned (often 73; long comments after it). If the dword before axis X is `0x800000`, it is `PreX` (855; absent on 839; peek, not exact id).
+
+Empty map `ID` is length 0 plus a trailing NUL (`strOLS5ID`); empty `Comment` is length 0 with no NUL.
 
 WinOLS map-list CSV and JSON share the same property names (`{"maps":[...]}`). Local checks: 839 pair confirms `RWin` / `ViewMode` / `Signed`; 855 csvgaps confirms `bDelta`/`bPercent` ↔ `Difference`/`Percent` and `bOriginal` ↔ `Original` (ignore-factor). Original-view `bOriginalValues` appears in CSV/JSON only (KP vs normal differs by cursor alone; not a map-pack field). KP stays `Marked`; CSV `Marker` unmatched.
 

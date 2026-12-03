@@ -1,6 +1,7 @@
 package kp
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -40,6 +41,52 @@ func TestHeader839Parse(t *testing.T) {
 	if _, err := f.Encode(); err == nil {
 		t.Fatal("Encode of 8xx should fail")
 	}
+	if n := checkOLS5MapSpans(t, f.Project.Maps, true); n == 0 {
+		t.Fatal("expected empty-ID maps in ME7 839 pack")
+	}
+}
+
+func TestHeader839TemicParse(t *testing.T) {
+	f := parseLocalKP(t, "incoming", "temic", "WinOLS (Audi A6 (Temic - DSG DL501 0B5 - Mappazk - ).kp")
+	if f.Layout() != OLS5 || f.HeaderID != 839 {
+		t.Fatalf("layout %v header %d", f.Layout(), f.HeaderID)
+	}
+	if len(f.Project.Maps) != 159 {
+		t.Fatalf("maps %d", len(f.Project.Maps))
+	}
+	m0 := f.Project.Maps[0]
+	if m0.ID != "" || m0.Name != "Limiter of Maximium Torque (Nm) #1" ||
+		m0.Start != 0x201da || m0.End != 0x201dc || m0.Cols != 1 || m0.Rows != 1 ||
+		m0.Value.Factor != 0.05 {
+		t.Fatalf("map0 id=%q name=%q start=%#x end=%#x %dx%d factor=%g",
+			m0.ID, m0.Name, m0.Start, m0.End, m0.Cols, m0.Rows, m0.Value.Factor)
+	}
+	checkOLS5MapSpans(t, f.Project.Maps, false)
+	if _, err := f.Encode(); err == nil {
+		t.Fatal("Encode of 8xx should fail")
+	}
+}
+
+// checkOLS5MapSpans checks cols/rows/span/factor. If emptyIDOnly, only empty-ID
+// maps are checked; the return is how many empty-ID maps were seen.
+func checkOLS5MapSpans(t *testing.T, maps []*Map, emptyIDOnly bool) int {
+	t.Helper()
+	var empty int
+	for i, m := range maps {
+		if m.ID == "" {
+			empty++
+		} else if emptyIDOnly {
+			continue
+		}
+		span := m.End - m.Start
+		want := uint32(m.Cols * m.Rows * m.Width)
+		if m.Cols < 1 || m.Cols > 512 || m.Rows < 1 || m.Rows > 512 || span != want ||
+			math.IsNaN(m.Value.Factor) || math.IsInf(m.Value.Factor, 0) || math.Abs(m.Value.Factor) > 1e6 {
+			t.Fatalf("map[%d] %q id=%q start=%#x end=%#x %dx%d w=%d factor=%g",
+				i, m.Name, m.ID, m.Start, m.End, m.Cols, m.Rows, m.Width, m.Value.Factor)
+		}
+	}
+	return empty
 }
 
 func TestHeader855Parse(t *testing.T) {
