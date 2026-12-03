@@ -1,7 +1,6 @@
 package kp
 
 import (
-	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -67,8 +66,9 @@ func TestHeader839TemicParse(t *testing.T) {
 	}
 }
 
-// checkOLS5MapSpans checks cols/rows/span/factor. If emptyIDOnly, only empty-ID
-// maps are checked; the return is how many empty-ID maps were seen.
+// checkOLS5MapSpans checks mapLayoutOK plus end-start == cols*rows*width when
+// both dims are non-zero (holds on the 839 packs under test). If emptyIDOnly,
+// only empty-ID maps are checked; the return is how many empty-ID maps were seen.
 func checkOLS5MapSpans(t *testing.T, maps []*Map, emptyIDOnly bool) int {
 	t.Helper()
 	var empty int
@@ -78,12 +78,17 @@ func checkOLS5MapSpans(t *testing.T, maps []*Map, emptyIDOnly bool) int {
 		} else if emptyIDOnly {
 			continue
 		}
-		span := m.End - m.Start
-		want := uint32(m.Cols * m.Rows * m.Width)
-		if m.Cols < 1 || m.Cols > 512 || m.Rows < 1 || m.Rows > 512 || span != want ||
-			math.IsNaN(m.Value.Factor) || math.IsInf(m.Value.Factor, 0) || math.Abs(m.Value.Factor) > 1e6 {
-			t.Fatalf("map[%d] %q id=%q start=%#x end=%#x %dx%d w=%d factor=%g",
-				i, m.Name, m.ID, m.Start, m.End, m.Cols, m.Rows, m.Width, m.Value.Factor)
+		if err := m.mapLayoutOK(); err != "" {
+			t.Fatalf("map[%d] %q id=%q: %s (start=%#x end=%#x %dx%d w=%d factor=%g)",
+				i, m.Name, m.ID, err, m.Start, m.End, m.Cols, m.Rows, m.Width, m.Value.Factor)
+		}
+		if m.Cols > 0 && m.Rows > 0 {
+			span := uint64(m.End - m.Start)
+			want := uint64(m.Cols) * uint64(m.Rows) * uint64(m.Width)
+			if m.End < m.Start || span != want {
+				t.Fatalf("map[%d] %q span=%d want %d (start=%#x end=%#x)",
+					i, m.Name, span, want, m.Start, m.End)
+			}
 		}
 	}
 	return empty

@@ -82,7 +82,14 @@ Each folder: id, `BuiltIn` (9000 My maps, 9001 Hexdump, else 0), name, flags, st
 - 1xx: parse then encode is byte-identical (including the KP file's own JSON in between). A KP written from the model carries cleaned display text (`model.md`), so those bytes match when that text was already clean.
 - non-hybrid 2xx/3xx: original zip reused while the map block is unchanged; a changed block is re-deflated with Go `compress/flate` level 9. Inflated block and bytes outside the zip match aside from the two lengths
 
-Decoding fails when a bool is not 0 or 1, a string has no NUL, a free-editable list length is not a multiple of 4, or bytes remain after the maps on non-hybrid 2xx/3xx.
+Decoding fails when:
+
+- a bool is not 0 or 1, a string has no NUL, or a free-editable list length is not a multiple of 4
+- bytes remain after the maps on non-hybrid 2xx/3xx
+- a map fails layout sanity: width not in 1..8, cols/rows outside 0..512, precision outside -1..16, factor NaN/Inf or abs > 1e6, or a zero-dim stub with `end != start`
+- maps disagree on `ImageSize`
+
+Stale map `End` (not equal to start + byte length) is not a decode failure; that is lint MP01.
 
 ## Zip on 292+
 

@@ -36,14 +36,14 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 LIBDIR ?= $(PREFIX)/lib/xdfkit
 
-all: lint test build
+all: test build
 
 lint:
 	@out=$$(gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 	go vet ./...
 	go run $(STATICCHECK) ./...
 
-test:
+test: lint
 	go test ./...
 
 schema:

@@ -341,6 +341,9 @@ func (p *Project) hook(c *codec, field string) {
 		for i, m := range p.Maps {
 			m.Index = i
 		}
+		if !c.enc {
+			checkMapsImageSize(c, p.Maps)
+		}
 	}
 	if c.layout == V1 {
 		maps(c)

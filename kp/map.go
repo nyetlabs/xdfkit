@@ -1,5 +1,7 @@
 package kp
 
+import "math"
+
 // Map is one map definition. Fields are in file order (see codec for the tags).
 // Names follow WinOLS HelpEn where known (docs/kp-format.md).
 type Map struct {
@@ -61,9 +63,50 @@ func (m *Map) check(c *codec) {
 		c.pos -= len(m.Term2)
 		c.fail("unexpected term2 %v", m.Term2)
 	}
+	if !c.enc {
+		if err := m.mapLayoutOK(); err != "" {
+			c.fail("%s", err)
+		}
+	}
 	twoD := m.Type == OrgTwoD || m.Type == OrgTwoDInv
 	m.X.Defined = twoD || m.Type == OrgOneD
 	m.Y.Defined = twoD
+}
+
+// mapLayoutOK reports why width/dims/precision/factor look corrupted (empty if OK).
+// Address span is not checked: many packs have stale End (lint MP01). Cols may
+// be 0 on stub axis maps (then End must equal Start).
+func (m *Map) mapLayoutOK() string {
+	if m.Width < 1 || m.Width > 8 {
+		return "map width out of range"
+	}
+	if m.Cols < 0 || m.Cols > 512 || m.Rows < 0 || m.Rows > 512 {
+		return "map cols/rows out of range"
+	}
+	if m.Precision < -1 || m.Precision > 16 {
+		return "map precision out of range"
+	}
+	if (m.Cols == 0 || m.Rows == 0) && m.End != m.Start {
+		return "map zero-dim stub has nonzero span"
+	}
+	f := m.Value.Factor
+	if math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) > 1e6 {
+		return "map factor out of range"
+	}
+	return ""
+}
+
+// checkMapsImageSize fails when maps disagree on ImageSize (skew detector).
+func checkMapsImageSize(c *codec, maps []*Map) {
+	if len(maps) == 0 {
+		return
+	}
+	want := maps[0].ImageSize
+	for i, m := range maps[1:] {
+		if m.ImageSize != want {
+			c.fail("map[%d] imageSize %#x disagrees with map[0] %#x", i+1, m.ImageSize, want)
+		}
+	}
 }
 
 // Value is the scaling block shared by maps and axes (Feldwerte / Stuetz).

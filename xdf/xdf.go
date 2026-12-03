@@ -817,6 +817,10 @@ func limitPrecision(v model.Value, bits int, signed bool) int {
 	}
 	intDigits := javaInt(math.Floor(math.Log10(v.Conversion.Apply(raw))) + 1)
 	prec := v.Precision
+	if prec < 0 {
+		// KP unused axes often store Precision -1; XDF decimal places are >= 0.
+		prec = 0
+	}
 	if int64(prec)+int64(intDigits) > maxDigits {
 		prec = 0
 		if maxDigits > intDigits {
@@ -921,7 +925,7 @@ func plain(f float64) string {
 }
 
 // javaFixed spells f with prec decimal places as Java's String.format("%.Nf")
-// does: the shortest digits that identify f, rounded half up.
+// does: the shortest digits that identify f, rounded half up. prec < 0 is 0.
 func javaFixed(f float64, prec int) string {
 	switch {
 	case math.IsNaN(f):
@@ -930,6 +934,9 @@ func javaFixed(f float64, prec int) string {
 		return "Infinity"
 	case math.IsInf(f, -1):
 		return "-Infinity"
+	}
+	if prec < 0 {
+		prec = 0
 	}
 	mant, exp, _ := strings.Cut(strconv.FormatFloat(math.Abs(f), 'e', -1, 64), "e")
 	digits := []byte(strings.Replace(mant, ".", "", 1))

@@ -291,6 +291,7 @@ func TestJavaFixed(t *testing.T) {
 		{1.005, 2, "1.01"}, {9.995, 2, "10.00"}, {0.004, 2, "0.00"}, {0.0004, 2, "0.00"},
 		{0.6, 0, "1"}, {-1.5, 0, "-2"}, {255, 6, "255.000000"}, {1e7, 1, "10000000.0"},
 		{-0.001, 2, "-0.00"}, {123.456, 1, "123.5"},
+		{5, -1, "5"}, // KP unused-axis Precision -1
 	} {
 		if got := javaFixed(c.f, c.prec); got != c.want {
 			t.Errorf("javaFixed(%v, %d) = %q, want %q", c.f, c.prec, got, c.want)
@@ -316,6 +317,7 @@ func TestLimitPrecision(t *testing.T) {
 		{v(4, 1), 32, false, 4},     // Java's 1<<32 == 1: raw 0
 		{v(4, 1), 0, false, 4},      // no storage: raw 0
 		{v(4, 100), 16, false, 0},   // 6553500
+		{v(-1, 1), 16, false, 0},    // KP unused-axis Precision -1
 	} {
 		if got := limitPrecision(c.v, c.bits, c.signed); got != c.want {
 			t.Errorf("limitPrecision(%+v, %d, %v) = %d, want %d", c.v, c.bits, c.signed, got, c.want)
