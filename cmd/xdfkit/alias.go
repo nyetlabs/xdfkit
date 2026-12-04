@@ -41,27 +41,31 @@ type aliasOpts struct {
 	staticAxes bool
 }
 
+// aliasUsage is the one-line synopsis of a quick converter.
+func aliasUsage(name string) string {
+	from, to := aliases[name][0], aliases[name][1]
+	line := "usage: " + name + " "
+	if to == api.XDF {
+		line += "[-i image] [-m] [--static-axes] "
+	}
+	return line + "FILE." + from + "...\n"
+}
+
 // aliasHelp is the extended help for one quick converter.
 func aliasHelp(name string) string {
 	from, to := aliases[name][0], aliases[name][1]
-	opts := ""
-	extra := "Rejects input of another format.\n"
+	body := "Writes FILE." + to + " next to each input. An existing file is not replaced.\nRejects input of another format.\n"
 	if from == api.XDF {
-		extra += "Reads FILE.meta.json beside the input when it exists.\n"
+		body += "\nReads FILE.meta.json beside the input when it exists.\n"
 	}
 	if to == api.XDF {
-		opts = "[-i image] [-m] [--static-axes] "
-		extra += "-i (--image) adds the file region. Subtract axes are live helper tables;\n--static-axes writes them as labels from the image (TunerPro before 5.00.8414).\n-m (--write-meta) also writes FILE.meta.json, without which the XDF doesn't\nconvert back exactly.\n"
+		body += "\n-i is the flash image. -m also writes FILE.meta.json.\n"
 	}
 	if from == api.JSON && to == api.KP {
-		extra += "KP fields the model doesn't carry come from defaults (no --template).\n"
+		body += "\nKP fields the model doesn't carry come from defaults.\n"
 	}
-	extra += "A link of this name (the release archives have them) is the same as\nxdfkit " + name + ", and takes only these options.\n"
-	usage := "usage: " + name + " "
-	if opts != "" {
-		usage += opts
-	}
-	return usage + "FILE." + from + "...\n\nWrites FILE." + to + " next to each input. An existing file is not replaced.\n" + extra
+	body += "\nA link of this name is the same as xdfkit " + name + ", and takes only these options.\n"
+	return aliasUsage(name) + "\n" + body
 }
 
 // runAlias converts each file to the same name with the new extension, next
@@ -88,14 +92,13 @@ func runAlias(name string, args []string) int {
 	case errors.Is(err, pflag.ErrHelp):
 		return 0
 	case err != nil:
-		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
-		fs.Usage()
+		fmt.Fprintf(os.Stderr, "%s: %v\n%s", name, err, aliasUsage(name))
 		return 2
 	case *version:
 		fmt.Println(api.Version)
 		return 0
 	case len(files) == 0:
-		fs.Usage()
+		fmt.Fprintf(os.Stderr, "%s: missing file\n%s", name, aliasUsage(name))
 		return 2
 	}
 	if image != "" {

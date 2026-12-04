@@ -42,7 +42,17 @@ xdfkit in.kp out.json                       # KP to JSON (or out.yaml)
 xdfkit verify out.json                      # has it been edited by hand?
 ```
 
-Subtract axes in an XDF are live helper tables. `--static-axes` writes them as labels from the image, for TunerPro before 5.00.8414. The input format is detected from the file; the output format comes from `-f`, else the output file's extension. Existing files are not overwritten without `--force`. Options of one letter take one hyphen (`-f`), longer ones two (`--force`). `xdfkit -h` prints the command syntax. `xdfkit help COMMAND` prints that command, as does the command's `--help` or a missing required argument. `xdfkit merge` folds a second definition into the first: `--update` copies a corrected address and size and leaves conversions and labels in place (`docs/design.md`).
+The input format is detected from the file. The output format comes from `-f`, else the output file's extension (`.yml` is yaml), else json.
+
+Options of one letter take one hyphen (`-f`). Longer ones take two (`--force`). Existing files are not overwritten without `--force`.
+
+`-i` is the flash image. Subtract axes in an XDF are live helper tables. `--static-axes` writes them as labels from the image, for TunerPro before 5.00.8414.
+
+`--origin` records where a KP, XDF or CSV definition came from: `damos`, `a2l`, `handmade` or `detected`. `--tuner` keeps only the maps named in a category table, and the objects their axes point at.
+
+`xdfkit -h` prints the command syntax. `xdfkit help COMMAND` and that command's `--help` print the command. A wrong invocation prints the reason and the usage line.
+
+`xdfkit merge` folds a second definition into the first: `--update` copies a corrected address and size and leaves conversions and labels in place (`docs/design.md`).
 
 ### Quick converters
 

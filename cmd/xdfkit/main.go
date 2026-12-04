@@ -21,7 +21,7 @@ import (
 	"go.nyet.org/xdfkit/lint"
 )
 
-// errUsage means the command already printed its help. The process exits 2.
+// errUsage means the command already printed its usage line. The process exits 2.
 var errUsage = errors.New("usage")
 
 // command is one xdfkit subcommand and the help printed for it.
@@ -67,7 +67,7 @@ var commands = map[string]command{
 
 // dispatch runs one invocation. No arguments, or --help, -h or help with no
 // subcommand, prints the syntax. A subcommand's own help is printed for
-// --help, -h, help, or a missing required argument.
+// --help, -h or help. A wrong invocation prints the usage line and the reason.
 func dispatch(args []string) error {
 	if len(args) > 0 {
 		if _, ok := aliases[args[0]]; ok {
@@ -141,8 +141,8 @@ func newFlags(name, help string) *pflag.FlagSet {
 	return fs
 }
 
-func usageErr(fs *pflag.FlagSet) error {
-	fs.Usage()
+func usageErr(syn, why string) error {
+	fmt.Fprint(os.Stderr, usageText(syn, why))
 	return errUsage
 }
 
@@ -180,7 +180,7 @@ func versionCmd(args []string) error {
 		return err
 	}
 	if len(pos) != 0 {
-		return usageErr(fs)
+		return usageErr(synVersion, "unexpected argument")
 	}
 	fmt.Println(api.Version)
 	return nil
@@ -197,8 +197,11 @@ func lintCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(pos) != 1 || *image == "" {
-		return usageErr(fs)
+	switch {
+	case *image == "":
+		return usageErr(synLint, "missing -i image")
+	case len(pos) != 1:
+		return usageErr(synLint, "expected one input file")
 	}
 	data, err := readInput(pos[0])
 	if err != nil {
@@ -247,8 +250,15 @@ func fix(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(pos) != 1 || (*out == "") == !*dry || (*image == "" && *findings == "") {
-		return usageErr(fs)
+	switch {
+	case len(pos) != 1:
+		return usageErr(synFix, "expected one input file")
+	case *out != "" && *dry:
+		return usageErr(synFix, "-o and -n together")
+	case *out == "" && !*dry:
+		return usageErr(synFix, "need -o output or -n")
+	case *image == "" && *findings == "":
+		return usageErr(synFix, "need -i image or --findings")
 	}
 	data, err := readInput(pos[0])
 	if err != nil {
@@ -337,8 +347,13 @@ func mergeCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(pos) < 1 || len(pos) > 3 || len(pos) == 1 && !*smart {
-		return usageErr(fs)
+	switch {
+	case len(pos) < 1:
+		return usageErr(synMerge, "missing base file")
+	case len(pos) > 3:
+		return usageErr(synMerge, "too many arguments")
+	case len(pos) == 1 && !*smart:
+		return usageErr(synMerge, "missing incoming file")
 	}
 	basePath, inPath, out := pos[0], "", ""
 	if len(pos) >= 2 {
@@ -439,8 +454,11 @@ func convert(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(pos) < 1 || len(pos) > 2 {
-		return usageErr(fs)
+	switch {
+	case len(pos) < 1:
+		return usageErr(synConvert, "missing input file")
+	case len(pos) > 2:
+		return usageErr(synConvert, "too many arguments")
 	}
 	in, out := pos[0], ""
 	if len(pos) == 2 {
@@ -550,8 +568,11 @@ func kpdiff(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(files) < 1 || len(files) > 2 {
-		return usageErr(fs)
+	switch {
+	case len(files) < 1:
+		return usageErr(synKpdiff, "missing file")
+	case len(files) > 2:
+		return usageErr(synKpdiff, "too many files")
 	}
 	raw := make([][]byte, len(files))
 	flat := make([]map[string]string, len(files))
@@ -605,7 +626,7 @@ func verify(args []string) error {
 		return err
 	}
 	if len(files) == 0 {
-		return usageErr(fs)
+		return usageErr(synVerify, "missing file")
 	}
 	bad := false
 	for _, name := range files {

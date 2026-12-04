@@ -14,7 +14,10 @@ Converts map definitions between WinOLS KP, WinOLS CSV, A2L, DAMOS, TunerPro XDF
     - Linked image axes get `embedinfo type="3"` when a matching curve exists.
     - Add/subtract axes are live helpers by default; backwards is static labels; `--static-axes` forces labels (`stamp-and-metadata.md`, Live helpers; formulas in `kp-format.md`).
     - Optional `checksum` is one `XDFCHECKSUM` after the tables and live helpers (`model.md`).
-  - CSV: WinOLS map-list export via `olscsv/` (`xdfkit -f csv`). Semicolon, CRLF, Latin-1 as needed. Detected when the first line starts with `Name;IdName;FolderName`. Lossy: UI-only columns (ViewMode, RWin, SkipBytes, …) are omitted or defaulted on write; folders become model categories. With `-i`, appends scanned cell extremes (`Value min` / `Value max` / `Value min*1` / `Value max*1`); does not fill `ValueRangeMin`/`Max`. A read ignores those trailing columns. WinOLS also exports the same columns as JSON (`{"maps":[...]}`); used as a field oracle alongside CSV (`kp-format.md`).
+  - CSV: WinOLS map-list export via `olscsv/` (`xdfkit -f csv`). Semicolon, CRLF, Latin-1 as needed. Detected when the first line starts with `Name;IdName;FolderName`.
+    - Lossy: UI-only columns (ViewMode, RWin, SkipBytes, …) are omitted or defaulted on write. Folders become model categories.
+    - With `-i`, appends scanned cell extremes (`Value min` / `Value max` / `Value min*1` / `Value max*1`). Does not fill `ValueRangeMin`/`Max`. A read ignores those trailing columns.
+    - WinOLS also exports the same columns as JSON (`{"maps":[...]}`). That export is a field oracle alongside CSV (`kp-format.md`).
   - Edit stamp on every JSON output (model and metadata file): `stamp-and-metadata.md`. With `-i` on JSON output, each object gains optional `extremes` (`model.md`).
 - Inputs: KP 1xx and non-hybrid 2xx/3xx (as ecuxplot mapdump); V2 hybrids (245-class), 5xx, and 8xx read-only (`kp-format.md`); A2L; DAMOS `.dam`; WinOLS CSV; JSON/YAML; XDF with metadata file if present.
 - No licensed WinOLS options assumed. Route into WinOLS is KP. No A2L or DAMOS writers (WinOLS import is one-way through the licensed Damos plugin).
@@ -28,6 +31,12 @@ Converts map definitions between WinOLS KP, WinOLS CSV, A2L, DAMOS, TunerPro XDF
 - Planned: `xdfkit rpc`, C ABI (`capi/`), WebAssembly. Licence: LGPL-3.0-or-later; `kp/` is a relicense of ecuxplot's `org.nyet.mappack`.
 - CLI and `XXX2YYY` aliases: README and Makefile `ALIASES`. KP zip on 292+: pure Go deflate; round trip judged on the inflated block (`kp-format.md`).
 
+## kpdiff
+
+`xdfkit kpdiff` prints decoded KP fields for sweep comparison. One file prints `path = value` lines. Two files print each field that changed (`a -> b`) and exit 1 when any remain.
+
+Container noise is skipped unless `--all`: `filename`, `headerLen`, `endOffset`, `fixedHeader`, `headerBody`, `trailing`. `--bytes` also lists raw byte offsets that differ, capped by `--byte-limit` (default 64; 0 means all).
+
 ## Merge
 
 `xdfkit merge` folds a second definition into a base pack. Inputs: KP, XDF (with `.meta.json`), JSON or YAML. Provenance stays the base's. `--force` only replaces an existing output. `-n` reports without writing. Request fields: `go doc go.nyet.org/xdfkit/api MergeRequest`.
@@ -39,9 +48,11 @@ xdfkit merge [--smart] [--update] [--overwrite] [-n]
              base [incoming] [output]
 ```
 
-- Name match: `key` if set, else `id` (whole string). Blank key and blank id match nothing. `-` is a real id. Base key and id stay. A name match consumes the incoming object (not also appended on address mismatch). Repeated names are ambiguous for `--update`. Identical description/comment on every incoming object with that name applies to every base object with the name.
+- Name match: `key` if set, else `id` (whole string). Blank key and blank id match nothing. `-` is a real id. Base key and id stay.
+- A name match consumes the incoming object, so a moved address is not also appended. Repeated names are ambiguous for `--update`. An identical description or comment on every incoming object with that name applies to every base object with the name.
 - Span match: same address, rows, cols, cell bits, and the same signed/endian/float, inverse, and image-axis address/bits/stored. A non-equal overlap stays two objects (`overlap`).
-- `--update`: copies locator fields (address, shape, rows, cols, cell bits/signed, image-axis source/address/bits). Leaves conversion, precision, units, view, min/max, endian, float, axis stored/signed. Reports `default` where incoming differs. Empty units do not clear the base; differing non-empty units are `units`. Factor 1 is not written. Existing maps keep categories. `--overwrite` replaces the whole object except base key and id.
+- `--update` copies locator fields (address, shape, rows, cols, cell bits/signed, image-axis source/address/bits). It leaves conversion, precision, units, view, min/max, endian, float, and axis stored/signed.
+- `--update` reports `default` where incoming differs. Empty units do not clear the base. Differing non-empty units are `units`. Factor 1 is not written. Existing maps keep categories. `--overwrite` replaces the whole object except the base key and id.
 - `--description` / `--comment` override the mode default and do not copy layout. Default without `--update`/`--overwrite`: `keep`. `--update` fills empty description and appends new comment lines. `--overwrite` replaces both when incoming text is non-empty.
 - `--smart`: fold by span before the name pass. Same display with different categories → one object (union). Different display at the same raw layout → alternate (`model.md`).
 - New names appended; generator defaults on new maps reported `default`. Base names missing from incoming: `missing`. Report actions: `added`, `kept`, `corrected`, `description`, `comment`, `units`, `default`, `missing`, `ambiguous`, `overlap`, `categories`, `alternate`, `overwritten`, `skipped`.

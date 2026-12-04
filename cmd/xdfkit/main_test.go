@@ -55,9 +55,10 @@ func TestParse(t *testing.T) {
 }
 
 // TestDispatchHelp: top-level help is the syntax; a command's help is its
-// own text, shown for --help, help, or a missing required argument.
+// own text, shown for --help or help. A wrong invocation prints the reason
+// and the synopsis.
 func TestDispatchHelp(t *testing.T) {
-	if strings.Contains(syntax, "Converts between") || strings.Contains(syntax, "flattens decoded") {
+	if strings.Contains(syntax, "is detected") || strings.Contains(syntax, "path = value") {
 		t.Fatal("top-level help includes a command's explanation")
 	}
 	for _, s := range []struct {
@@ -70,18 +71,19 @@ func TestDispatchHelp(t *testing.T) {
 		{[]string{"-h"}, syntax, nil},
 		{[]string{"help"}, syntax, nil},
 		{[]string{"in.kp", "--help"}, syntax, nil},
-		{[]string{"-f", "xdf"}, helpConvert, errUsage},
-		{[]string{"convert"}, helpConvert, errUsage},
+		{[]string{"-f", "xdf"}, usageText(synConvert, "missing input file"), errUsage},
+		{[]string{"convert"}, usageText(synConvert, "missing input file"), errUsage},
+		{[]string{"convert", "a", "b", "c"}, usageText(synConvert, "too many arguments"), errUsage},
 		{[]string{"convert", "--help"}, helpConvert, nil},
 		{[]string{"help", "convert"}, helpConvert, nil},
-		{[]string{"lint"}, helpLint, errUsage},
+		{[]string{"lint"}, usageText(synLint, "missing -i image"), errUsage},
 		{[]string{"lint", "help"}, helpLint, nil},
 		{[]string{"lint", "--help"}, helpLint, nil},
 		{[]string{"lint", "-h"}, helpLint, nil},
 		{[]string{"help", "fix"}, helpFix, nil},
-		{[]string{"verify"}, helpVerify, errUsage},
-		{[]string{"merge", "only.json"}, helpMerge, errUsage},
-		{[]string{"kpdiff", "a", "b", "c"}, helpKpdiff, errUsage},
+		{[]string{"verify"}, usageText(synVerify, "missing file"), errUsage},
+		{[]string{"merge", "only.json"}, usageText(synMerge, "missing incoming file"), errUsage},
+		{[]string{"kpdiff", "a", "b", "c"}, usageText(synKpdiff, "too many files"), errUsage},
 		{[]string{"version", "help"}, helpVersion, nil},
 		{[]string{"help", "kp2xdf"}, aliasHelp("kp2xdf"), nil},
 		{[]string{"help", "json2kp"}, aliasHelp("json2kp"), nil},

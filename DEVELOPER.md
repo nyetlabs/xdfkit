@@ -68,7 +68,7 @@ me7-logger imports `model`, `xdf` and `canon` (`docs/integrations.md`): after ch
 
 | Document | Covers |
 | --- | --- |
-| `docs/design.md` | Formats, implementation, architecture, merge, verification |
+| `docs/design.md` | Formats, implementation, kpdiff, architecture, merge, verification |
 | `docs/model.md` | The model and its JSON |
 | `docs/format-matrix.md` | Which format supports which field |
 | `docs/kp-format.md` | KP header layout |
