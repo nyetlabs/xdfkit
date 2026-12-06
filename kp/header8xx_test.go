@@ -122,6 +122,37 @@ func TestHeader855Parse(t *testing.T) {
 	}
 }
 
+func TestHeader859Parse(t *testing.T) {
+	f := parseLocalKP(t, "incoming", "Test.kp")
+	if f.HeaderID != 859 || f.Layout() != OLS5 {
+		t.Fatalf("layout %v header %d", f.Layout(), f.HeaderID)
+	}
+	// Intern count is 74732; parse stops at the OLS5 post-maps stub.
+	if n := len(f.Project.Maps); n < 73000 || n > 74732 {
+		t.Fatalf("maps %d", n)
+	}
+	m0 := f.Project.Maps[0]
+	if m0.ID != "BMWlpa_rat_EfpPwmEngStrt_M" || m0.Marked != 0 {
+		t.Fatalf("map0 id=%q marked=%d", m0.ID, m0.Marked)
+	}
+	ex := m0.ols5()
+	if len(ex.CommentPre) != 16 {
+		t.Fatalf("CommentPre %d", len(ex.CommentPre))
+	}
+	var big int
+	for _, m := range f.Project.Maps {
+		if len(m.ols5().MarkedExtra) > 1024 {
+			big++
+		}
+	}
+	if big < 100 {
+		t.Fatalf("expected many large MarkedExtra enum tables, got %d", big)
+	}
+	if _, err := f.Encode(); err == nil {
+		t.Fatal("Encode of 8xx should fail")
+	}
+}
+
 func TestHeader855OriginalIgnore(t *testing.T) {
 	kfkhfm := func(name string) *Map {
 		f := parseLocalKP(t, "incoming", "csvgaps", "new good export all", name)

@@ -90,7 +90,8 @@ func (m *Map) mapLayoutOK() string {
 		return "map zero-dim stub has nonzero span"
 	}
 	f := m.Value.Factor
-	if math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) > 1e6 {
+	// 1e9: some OLS5 maps store large raw/physical factors (e.g. ~4.3e6).
+	if math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) > 1e9 {
 		return "map factor out of range"
 	}
 	return ""

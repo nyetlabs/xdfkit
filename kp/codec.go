@@ -200,7 +200,7 @@ func (c *codec) structFields(v reflect.Value) {
 			}
 			return
 		case *Axis:
-			s.codeOLS5(c)
+			s.codeOLS5(c, false)
 			return
 		}
 	}

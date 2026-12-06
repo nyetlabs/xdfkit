@@ -33,7 +33,7 @@ const (
 
 // knownHeaders are sample ids we have opened. Routing is by hundred series;
 // an id need not be listed here to parse (e.g. another 2xx still uses the V2 walk).
-var knownHeaders = []int32{113, 116, 245, 292, 329, 503, 597, 839, 855}
+var knownHeaders = []int32{113, 116, 245, 292, 329, 503, 597, 839, 855, 859}
 
 func knownHeader(id int32) bool { return slices.Contains(knownHeaders, id) }
 
@@ -363,7 +363,11 @@ func (p *Project) hook(c *codec, field string) {
 			ic.layout = V1 // records match 1xx; container stays V2
 		}
 		ic.u8(&p.InternFlag)
-		maps(ic)
+		if c.layout == OLS5 {
+			readOLS5Maps(ic, p)
+		} else {
+			maps(ic)
+		}
 		if left := len(intern) - ic.pos; left != 0 {
 			if c.layout == OLS5 {
 				// OLS5 leaves a short marked-style stub after the maps.
