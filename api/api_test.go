@@ -17,9 +17,18 @@ import (
 	"go.nyet.org/xdfkit/model"
 )
 
+// convertRoundTripFull packs also exercise YAML, Verify, untemplated KP, and
+// XDF+meta. Other packs only check KP to JSON to KP with the original as
+// template (model/xdf/canon cover the rest).
+var convertRoundTripFull = map[string]bool{
+	"test8maps.kp":  true,
+	"8D0907551M.kp": true,
+}
+
 func TestConvertRoundTrip(t *testing.T) {
 	for _, p := range testenv.Packs(t) {
-		t.Run(filepath.Base(p), func(t *testing.T) {
+		name := filepath.Base(p)
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			in, err := os.ReadFile(p)
 			if err != nil {
@@ -28,24 +37,6 @@ func TestConvertRoundTrip(t *testing.T) {
 			js, resp, err := Convert(in, ConvertRequest{To: JSON})
 			if err != nil || resp.From != KP || len(resp.Warnings) != 0 {
 				t.Fatalf("kp to json: %v %+v", err, resp)
-			}
-			back, resp, err := Convert(js, ConvertRequest{To: JSON})
-			if err != nil || resp.From != JSON || !bytes.Equal(back, js) {
-				t.Fatalf("json to json: %v %+v", err, resp)
-			}
-			y, _, err := Convert(in, ConvertRequest{To: YAML})
-			if err != nil {
-				t.Fatalf("kp to yaml: %v", err)
-			}
-			back, resp, err = Convert(y, ConvertRequest{To: JSON})
-			if err != nil || resp.From != YAML || len(resp.Warnings) != 0 || !bytes.Equal(back, js) {
-				t.Fatalf("yaml to json: %v %+v", err, resp)
-			}
-			if v, err := Verify(y); err != nil || v.Status != "clean" {
-				t.Fatalf("verify yaml: %v %+v", err, v)
-			}
-			if _, _, err := Convert(js, ConvertRequest{To: KP}); err != nil {
-				t.Fatalf("json to kp: %v", err)
 			}
 			// KP to KP is a raw re-encode. The template path writes the model's
 			// cleaned display text, so the reference is that round trip.
@@ -64,6 +55,27 @@ func TestConvertRoundTrip(t *testing.T) {
 			out, resp, err := Convert(js, ConvertRequest{To: KP, Template: in})
 			if err != nil || len(resp.Warnings) != 0 || !bytes.Equal(out, want) {
 				t.Fatalf("json to kp with the original as template: %v %+v", err, resp)
+			}
+			if !convertRoundTripFull[name] {
+				return
+			}
+			back, resp, err := Convert(js, ConvertRequest{To: JSON})
+			if err != nil || resp.From != JSON || !bytes.Equal(back, js) {
+				t.Fatalf("json to json: %v %+v", err, resp)
+			}
+			y, _, err := Convert(in, ConvertRequest{To: YAML})
+			if err != nil {
+				t.Fatalf("kp to yaml: %v", err)
+			}
+			back, resp, err = Convert(y, ConvertRequest{To: JSON})
+			if err != nil || resp.From != YAML || len(resp.Warnings) != 0 || !bytes.Equal(back, js) {
+				t.Fatalf("yaml to json: %v %+v", err, resp)
+			}
+			if v, err := Verify(y); err != nil || v.Status != "clean" {
+				t.Fatalf("verify yaml: %v %+v", err, v)
+			}
+			if _, _, err := Convert(js, ConvertRequest{To: KP}); err != nil {
+				t.Fatalf("json to kp: %v", err)
 			}
 			x, resp, err := Convert(js, ConvertRequest{To: XDF})
 			if err != nil || resp.Meta == nil {

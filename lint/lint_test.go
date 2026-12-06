@@ -58,6 +58,7 @@ func load(t *testing.T, stem string) (*kp.File, []byte) {
 func TestLint(t *testing.T) {
 	for stem, w := range want {
 		t.Run(stem, func(t *testing.T) {
+			t.Parallel()
 			f, img := load(t, stem)
 			r, err := Lint(f, img, Options{})
 			if err != nil {
@@ -97,6 +98,7 @@ func TestLint(t *testing.T) {
 func TestApply(t *testing.T) {
 	for _, stem := range []string{"8D0907551G", "8D0907551M", "8D0907558E"} {
 		t.Run(stem, func(t *testing.T) {
+			t.Parallel()
 			f, img := load(t, stem)
 			r, err := Lint(f, img, Options{})
 			if err != nil {

@@ -52,6 +52,7 @@ func TestMatchesMapdump(t *testing.T) {
 			continue
 		}
 		t.Run(filepath.Base(kpPath), func(t *testing.T) {
+			t.Parallel()
 			data, err := os.ReadFile(kpPath)
 			if err != nil {
 				t.Fatal(err)
@@ -99,6 +100,7 @@ func TestRoundTrip(t *testing.T) {
 	kps, _ := filepath.Glob(filepath.Join(dir, "*.kp"))
 	for _, kpPath := range kps {
 		t.Run(filepath.Base(kpPath), func(t *testing.T) {
+			t.Parallel()
 			data, err := os.ReadFile(kpPath)
 			if err != nil {
 				t.Fatal(err)
@@ -175,6 +177,7 @@ func TestEdit(t *testing.T) {
 	kps, _ := filepath.Glob(filepath.Join(dir, "*.kp"))
 	for _, kpPath := range kps {
 		t.Run(filepath.Base(kpPath), func(t *testing.T) {
+			t.Parallel()
 			data, err := os.ReadFile(kpPath)
 			if err != nil {
 				t.Fatal(err)
@@ -216,6 +219,7 @@ func TestOffset(t *testing.T) {
 	kps, _ := filepath.Glob(filepath.Join(dir, "*.kp"))
 	for _, kpPath := range kps {
 		t.Run(filepath.Base(kpPath), func(t *testing.T) {
+			t.Parallel()
 			data, err := os.ReadFile(kpPath)
 			if err != nil {
 				t.Fatal(err)

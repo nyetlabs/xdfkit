@@ -129,6 +129,7 @@ func TestStamp(t *testing.T) {
 func TestKPDumps(t *testing.T) {
 	for _, p := range testenv.Packs(t) {
 		t.Run(filepath.Base(p), func(t *testing.T) {
+			t.Parallel()
 			data, err := os.ReadFile(p)
 			if err != nil {
 				t.Fatal(err)

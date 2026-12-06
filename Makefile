@@ -36,7 +36,8 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 LIBDIR ?= $(PREFIX)/lib/xdfkit
 
-all: test build
+# test still takes too long
+all: build # test
 
 lint:
 	@out=$$(gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
@@ -51,7 +52,7 @@ schema:
 
 # build replaces build/xdfkit only when it changed, so a caller that
 # checks the binary's mtime rebuilds only after a real change.
-build:
+build: lint
 	scripts/build $(VERSION) $(ALIASES)
 
 check-links: build

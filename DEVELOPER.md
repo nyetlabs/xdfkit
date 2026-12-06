@@ -11,7 +11,7 @@ make help       # all targets
 
 - `make install` copies `build/xdfkit` without building, so it can run under sudo. It takes `DESTDIR` for staging a package; `BINDIR` links are absolute paths into `LIBDIR`.
 - `make lint` needs only Go and must pass before sending changes. `go.mod` has no toolchain directive; keep it that way.
-- Tests use the archived ecuxplot packs and mapdump CSVs in `testdata/archive/ecuxplot/`, minimal KP packs in `testdata/kp/`, A2L/DAMOS fixtures in `testdata/a2l/` and `testdata/damos/`, images from the private corpus (`docs/corpus.md`), and jq 1.8. Without the corpus or jq those tests skip; `XDFKIT_REQUIRE_DATA=1` and `XDFKIT_REQUIRE_CORPUS=1` (as in CI) make them fail instead. Lint also has synthetic fixtures (`testdata/lint/cases.json`) that need no corpus.
+- Tests use the archived ecuxplot packs and mapdump CSVs in `testdata/archive/ecuxplot/`, minimal KP packs in `testdata/kp/`, A2L/DAMOS fixtures in `testdata/a2l/` and `testdata/damos/`, images from the private corpus (`docs/corpus.md`), and jq 1.8. Without the corpus or jq those tests skip; `XDFKIT_REQUIRE_DATA=1` and `XDFKIT_REQUIRE_CORPUS=1` (as in CI) make them fail instead. Lint also has synthetic fixtures (`testdata/lint/cases.json`) that need no corpus. Pack loops use `t.Parallel()`; `go test ./...` wall time tracks the slowest package.
 
 ## Formats
 

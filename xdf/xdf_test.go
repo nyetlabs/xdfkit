@@ -100,6 +100,7 @@ func TestArchive(t *testing.T) {
 	for _, path := range kps {
 		stem := strings.TrimSuffix(filepath.Base(path), ".kp")
 		t.Run(stem, func(t *testing.T) {
+			t.Parallel()
 			m := readModel(t, dir, stem)
 			var img []byte
 			if !strings.Contains(stem, "-") && stem != "test8maps" {

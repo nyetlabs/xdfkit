@@ -42,6 +42,7 @@ func TestMetaRoundTrip(t *testing.T) {
 	for _, path := range kps {
 		stem := strings.TrimSuffix(filepath.Base(path), ".kp")
 		t.Run(stem, func(t *testing.T) {
+			t.Parallel()
 			m := readModel(t, dir, stem)
 			want := marshal(t, m)
 			imgs := [][]byte{nil}
