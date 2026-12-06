@@ -1,0 +1,43 @@
+name: KP / WinOLS submission
+description: Request KP support. Requires the WinOLS version, the xdfkit version, and a JSON export.
+title: "KP: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Send these:
+
+        - The full WinOLS version from **Help -> About**.
+        - xdfkit version from `xdfkit --version` or a git commit hash.
+        - The JSON export from WinOLS. Name the file so the version is in it, for example `project-ols5.92.json`.
+  - type: input
+    id: winols-version
+    attributes:
+      label: WinOLS version
+      description: Help, About. The full version string. The version stored inside the KP is not this.
+      placeholder: "5.92"
+    validations:
+      required: true
+  - type: input
+    id: xdfkit-version
+    attributes:
+      label: xdfkit version
+      description: Output of `xdfkit version` or `xdfkit --version`. A release version or a git hash.
+      placeholder: 0.0.5
+    validations:
+      required: true
+  - type: input
+    id: json-export
+    attributes:
+      label: JSON export filename
+      description: Attach the WinOLS JSON export. Put the version in the filename.
+      placeholder: project-ols5.92.json
+    validations:
+      required: true
+  - type: textarea
+    id: what-is-wrong
+    attributes:
+      label: What is wrong
+      description: Optional. Say what failed, and attach the KP only as a supplement to the JSON export.
+    validations:
+      required: false

@@ -99,6 +99,16 @@ It finds:
 - Axes whose values make no sense, usually a wrong address or size. These are only listed.
 - Out-of-date map end addresses. These are fixed.
 
+## Sending a file
+
+Use the [submission form](https://github.com/nyetlabs/xdfkit/issues/new?template=kp.yml) to request KP support.
+
+Send these:
+
+- The full WinOLS version from **Help -> About**.
+- xdfkit version from `xdfkit --version` or a git commit hash.
+- The JSON export from WinOLS. Name the file so the version is in it, for example `project-ols5.92.json`.
+
 ## Status
 
 Under heavy development, aimed at a first usable release.
