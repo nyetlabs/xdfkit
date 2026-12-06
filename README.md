@@ -44,7 +44,7 @@ xdfkit verify out.json                      # has it been edited by hand?
 
 The input format is detected from the file. The output format comes from `-f`, else the output file's extension (`.yml` is yaml), else json.
 
-Options of one letter take one hyphen (`-f`). Longer ones take two (`--force`). Existing files are not overwritten without `--force`.
+Options of one letter take one hyphen (`-f`). Longer ones take two (`--force`). Existing files are not overwritten without `--force`. `-v` / `-vv` / `-vvv` print convert diagnostics on stderr (detect/header, then a hex window around a KP parse fault, then the file head).
 
 `-i` is the flash image. Subtract axes in an XDF are live helper tables. `--static-axes` writes them as labels from the image, for TunerPro before 5.00.8414.
 

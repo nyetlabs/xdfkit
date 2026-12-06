@@ -156,12 +156,9 @@ func fieldsOf(t reflect.Type) []field {
 	return fs
 }
 
-// enter appends name to the offset-lookup path and returns the previous path.
+// enter appends name to the decode path and returns the previous path.
 func (c *codec) enter(name string) string {
 	old := c.path
-	if c.want == nil {
-		return old
-	}
 	switch {
 	case old == "":
 		c.path = name
@@ -170,10 +167,19 @@ func (c *codec) enter(name string) string {
 	default:
 		c.path = old + "." + name
 	}
-	if _, done := c.found[c.path]; c.want[c.path] && !done {
-		c.found[c.path] = Location{c.pos, c.block}
+	if c.want != nil {
+		if _, done := c.found[c.path]; c.want[c.path] && !done {
+			c.found[c.path] = Location{c.pos, c.block}
+		}
 	}
 	return old
+}
+
+// field runs fn with name appended to the decode path (for OLS5 hand walks).
+func (c *codec) field(name string, fn func()) {
+	old := c.enter(name)
+	defer func() { c.path = old }()
+	fn()
 }
 
 // record codes the struct p points to.
@@ -311,14 +317,43 @@ func (c *codec) elems(v reflect.Value) {
 
 // ParseError reports where decoding or encoding stopped.
 type ParseError struct {
-	Pos int
-	Msg string
+	Pos        int
+	Path       string // JSON-ish field path (e.g. project.maps[3])
+	InMapBlock bool   // Pos is in the inflated intern buffer, not the file
+	Msg        string
+	ContextOff int    // file/intern offset of Context[0]
+	Context    []byte // bytes around Pos for diagnostics
 }
 
-func (e *ParseError) Error() string { return fmt.Sprintf("@0x%x: %s", e.Pos, e.Msg) }
+func (e *ParseError) Error() string {
+	where := fmt.Sprintf("@0x%x", e.Pos)
+	if e.InMapBlock {
+		where += " (intern)"
+	}
+	if e.Path != "" {
+		return fmt.Sprintf("%s %s: %s", where, e.Path, e.Msg)
+	}
+	return fmt.Sprintf("%s: %s", where, e.Msg)
+}
 
 func (c *codec) fail(format string, a ...any) {
-	panic(&ParseError{c.pos, fmt.Sprintf(format, a...)})
+	const radius = 32
+	start := c.pos - radius
+	if start < 0 {
+		start = 0
+	}
+	end := c.pos + radius
+	if end > len(c.b) {
+		end = len(c.b)
+	}
+	panic(&ParseError{
+		Pos:        c.pos,
+		Path:       c.path,
+		InMapBlock: c.block,
+		Msg:        fmt.Sprintf(format, a...),
+		ContextOff: start,
+		Context:    append([]byte(nil), c.b[start:end]...),
+	})
 }
 
 // catch turns a codec panic into *err.

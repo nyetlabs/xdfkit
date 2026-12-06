@@ -450,6 +450,8 @@ func convert(args []string) error {
 	origin := fs.String("origin", "", "where a KP or XDF input's definitions came from: damos, a2l, handmade or detected")
 	tuner := fs.String("tuner", "", "category table: keep only its maps and their axes")
 	quiet := fs.Bool("quiet", false, "suppress warnings")
+	var verbose int
+	addVerbose(fs, &verbose)
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -481,6 +483,7 @@ func convert(args []string) error {
 	if err != nil {
 		return err
 	}
+	logConvertStart(os.Stderr, in, data, verbose)
 	name := filepath.Base(in)
 	if in == "-" {
 		name = ""
@@ -514,6 +517,7 @@ func convert(args []string) error {
 		warn(in, resp.Warnings)
 	}
 	if err != nil {
+		logConvertErr(os.Stderr, data, err, verbose)
 		return fmt.Errorf("%s: %w", in, err)
 	}
 	if out == "" {

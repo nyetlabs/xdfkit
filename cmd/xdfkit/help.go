@@ -6,7 +6,7 @@ import "strings"
 const (
 	synConvert = `  xdfkit [convert] [-f json|yaml|kp|csv|xdf] [--template orig.kp] [-i image]
          [--meta file.meta.json] [--origin damos|a2l|handmade|detected]
-         [--tuner categories.json] [--quiet] [--force] input [output]`
+         [--tuner categories.json] [--quiet] [-v|-vv|-vvv] [--force] input [output]`
 	synVerify = `  xdfkit verify [--status] file.json|file.yaml...`
 	synLint   = `  xdfkit lint -i image [--family me7|m3] [--rules RC01,RC02] [--json findings.json] input`
 	synFix    = `  xdfkit fix -i image (-o output | -n) [--rules DS01,DS02] [--only ID,...]
@@ -49,6 +49,9 @@ KP, which needs a file. --force overwrites.
 --template fills KP fields the model does not carry. -i is the flash image.
 XDF output writes NAME.meta.json beside the file. --origin sets provenance.
 --tuner keeps the maps named in a category table. The word convert is optional.
+
+-v prints input detect/header facts on stderr. -vv adds a hex dump around a
+KP parse fault (intern offsets are labeled). -vvv also dumps the file head.
 `)
 	helpVerify = helpText(synVerify, `Checks each digest in a JSON or YAML file's stamp and prints clean, edited,
 mixed (the digests disagree), unknown or unstamped.

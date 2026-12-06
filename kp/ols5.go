@@ -58,7 +58,7 @@ func (m *Map) codeOLS5(c *codec) {
 	ex := m.ols5()
 	c.u8(&m.Marked)
 	c.i32(&m.LinkID)
-	c.str(&m.Comment)
+	c.field("comment", func() { c.str(&m.Comment) })
 	c.u8(&m.CommentFlag)
 	c.raw(&ex.CommentPre, 12)
 	if m.Marked != 0 {
@@ -66,13 +66,13 @@ func (m *Map) codeOLS5(c *codec) {
 		if n == 0 {
 			n = ols5MarkedExtra8xx(c)
 		}
-		c.raw(&ex.MarkedExtra, n)
+		c.field("markedExtra", func() { c.raw(&ex.MarkedExtra, n) })
 		if c.sizes.MarkedExtra == 0 {
 			// Long comments sit after MarkedExtra (empty Comment above stays empty).
-			ols5CommentAfterMarked8xx(c, m)
+			c.field("comment", func() { ols5CommentAfterMarked8xx(c, m) })
 		}
 	}
-	c.strOLS5Name(&m.Name)
+	c.field("name", func() { c.strOLS5Name(&m.Name) })
 	c.i32(&ex.NameExtra[0])
 	c.i32(&ex.NameExtra[1])
 	c.i32((*int32)(&m.Type))
@@ -81,7 +81,7 @@ func (m *Map) codeOLS5(c *codec) {
 	c.i32(&m.Width)
 	c.i32(&m.Radix)
 	c.i32(&m.FolderID)
-	c.strOLS5ID(&m.ID)
+	c.field("id", func() { c.strOLS5ID(&m.ID) })
 	for i := range ex.IDPad4 {
 		c.i32(&ex.IDPad4[i])
 	}
@@ -104,7 +104,7 @@ func (m *Map) codeOLS5(c *codec) {
 	c.i32(&m.Cursor[0])
 	c.i32(&m.Cursor[1])
 	c.i32(&m.Precision)
-	c.valueOLS5Map(&m.Value)
+	c.field("value", func() { c.valueOLS5Map(&m.Value) })
 	c.u32(&m.Start)
 	c.u32(&m.End)
 	c.i32(&m.ImageSize)
@@ -121,8 +121,8 @@ func (m *Map) codeOLS5(c *codec) {
 	}
 	m.X = new(Axis)
 	m.Y = new(Axis)
-	m.X.codeOLS5(c)
-	m.Y.codeOLS5(c)
+	c.field("x", func() { m.X.codeOLS5(c) })
+	c.field("y", func() { m.Y.codeOLS5(c) })
 	c.i32(&m.Original)
 	c.i16(&m.YPad)
 	c.i32(&m.StoredCols)
@@ -147,11 +147,11 @@ func (a *Axis) codeOLS5(c *codec) {
 		c.fail("OLS5 axis encode is not supported yet")
 	}
 	ex := a.ols5()
-	c.strRaw(&a.Value.Description)
+	c.field("description", func() { c.strRaw(&a.Value.Description) })
 	for i := range ex.ValueMid {
 		c.i32(&ex.ValueMid[i])
 	}
-	c.strRaw(&a.Value.Units)
+	c.field("units", func() { c.strRaw(&a.Value.Units) })
 	c.f64(&a.Value.Factor)
 	c.f64(&a.Value.Offset)
 	c.i32((*int32)(&a.DataSource))
@@ -171,14 +171,14 @@ func (a *Axis) codeOLS5(c *codec) {
 	c.hexBytes(&a.Values, 4)
 	c.i32(&a.DataHeader)
 	c.i32(&a.SignatureByte)
-	c.strRaw(&ex.ID)
+	c.field("id", func() { c.strRaw(&ex.ID) })
 	c.i32(&ex.IDPad[0])
 	c.i32(&ex.IDPad[1])
 }
 
 func (c *codec) valueOLS5Map(v *Value) {
-	c.strRaw(&v.Description)
-	c.strRaw(&v.Units)
+	c.field("description", func() { c.strRaw(&v.Description) })
+	c.field("units", func() { c.strRaw(&v.Units) })
 	c.f64(&v.Factor)
 	c.f64(&v.Offset)
 }
