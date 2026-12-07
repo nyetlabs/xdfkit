@@ -8,15 +8,17 @@ The Go structs are the record layouts. `kp/codec.go` walks fields in declaration
 
 The int32 at offset 0x10 is a decimal header id. Routing keys off the hundred series (`id/100`); hex/BCD does not show a clear major/minor/patch split. Known samples: 113/116 (1xx), 245 (2xx hybrid), 292/329 (2xx/3xx), 503/597 (5xx), 839/855/859 (8xx). Walk names match `kp-defaults.json` pools.
 
-| Series (samples) | Walk | Value at 0x14 | Fixed header ends | Maps |
-| --- | --- | --- | --- | --- |
-| 1xx (113, 116) | 100 | 0 | 0x5c | inline |
-| 2xx hybrid (245) | 200+300 | 0 | 0x5c | zip entry `intern` |
-| 2xx/3xx (292, 329) | 200+300 | file length | 0x60 | zip entry `intern` |
-| 5xx (503, 597) | 500 | file length | 0x60 | zip entry `intern` |
-| 8xx (839, 855, 859) | 800 | file length | 0x60 | zip entry `intern` |
+| Series (samples) | WinOLS | Walk | Value at 0x14 | Fixed header ends | Maps |
+| --- | --- | --- | --- | --- | --- |
+| 1xx (113, 116) | | 100 | 0 | 0x5c | inline |
+| 2xx hybrid (245) | | 200+300 | 0 | 0x5c | zip entry `intern` |
+| 2xx/3xx (292, 329) | 292: 2.24 | 200+300 | file length | 0x60 | zip entry `intern` |
+| 5xx (503, 597) | | 500 | file length | 0x60 | zip entry `intern` |
+| 8xx (839, 855, 859) | 839: 5.92; 855: 5.93; 859: 5.94 | 800 | file length | 0x60 | zip entry `intern` |
 
-329 is accepted; archived packs use 292. WinOLS 2.24 writes header 292. The KP `Version` string is commonly `OLS 5.0 (Windows)` on 1xx through 8xx (including a 5.92 export) and does not identify the product version. Hybrids, 5xx, and 8xx are read-only. OLS5 string modes: `kp/ols5.go`.
+WinOLS column is the product version that wrote a sample when known (not a layout key). 329 is accepted; archived packs use 292. Hybrids, 5xx, and 8xx are read-only. OLS5 string modes: `kp/ols5.go`.
+
+The KP `Version` string is commonly `OLS 5.0 (Windows)` on 1xx through 8xx and does not identify the WinOLS product version.
 
 ### V2 hybrid (sample 245)
 
@@ -41,7 +43,7 @@ Unconfirmed details in `kp/ols5.go` (forward map/axis walk), `kp/ols5_scan.go` (
 
 The map walk itself is forward (Marked through Term2), with thin entry points per header (`codeOLS5Map859` / `855` / `8xx` / `5xx`). Variable `MarkedExtra` and axis `TailPad` lengths are still recovered by look-ahead in `ols5_scan.go` when no length field is known (unconfirmed); that is recovery, not the intended layout.
 
-Header 859 (MEVD17): `CommentPre` is 16 bytes (12 on 839/855); one extra dword (`ImageSizeExtra`) after `ImageSizePad` before `Addr2`. `MarkedExtra` may embed enum label tables (tens of KiB); size is found by a trailer-gated IdName scan with a map-head check. Empty name at the usual +73 end is accepted only when the next trailer-gated name is about one map away (avoids swallowing the next map). The intern map count can exceed the maps that fit before the OLS5 post-maps stub; parse stops at the stub.
+Header 859 (MEVD17 sample): `CommentPre` is 16 bytes (12 on 839/855); one extra dword (`ImageSizeExtra`) after `ImageSizePad` before `Addr2`. `MarkedExtra` may embed enum label tables (tens of KiB); size is found by a trailer-gated IdName scan with a map-head check. Empty name at the usual +73 end is accepted only when the next trailer-gated name is about one map away (avoids swallowing the next map). The intern map count can exceed the maps that fit before the OLS5 post-maps stub; parse stops at the stub.
 
 Empty map `ID` is length 0 plus a trailing NUL (`strOLS5ID`); empty `Comment` is length 0 with no NUL.
 
