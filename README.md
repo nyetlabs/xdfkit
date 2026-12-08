@@ -16,6 +16,8 @@ From a source checkout on macOS or Linux, this installs `xdfkit` and its quick c
 make build && sudo make install
 ```
 
+On Windows, `make build` writes `build\xdfkit.exe` and a `.cmd` shim for each quick converter. Without `make`, run `build.bat` from cmd. It writes `build\xdfkit.exe`.
+
 ## Formats
 
 | Format | Read | Write | Notes |

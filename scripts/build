@@ -1,6 +1,7 @@
 #!/bin/bash
-# Build build/xdfkit, replacing it only when the bytes changed, then link the
-# alias names at the rest of the arguments (ALIASES in the Makefile).
+# Build build/xdfkit (.exe on Windows), replacing it only when the bytes
+# changed, then link the alias names at the rest of the arguments (ALIASES
+# in the Makefile). On Windows those aliases are .cmd shims.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 cd "$root"
@@ -8,13 +9,25 @@ cd "$root"
 version=${1:?version}
 shift
 
+# go env on Windows ends with CR.
+host_goos=$(go env GOHOSTOS | tr -d '\r')
+exe=
+if [[ $host_goos == windows ]]; then
+	exe=.exe
+fi
+
 mkdir -p build
-go build -ldflags "$(ldflags "$version")" -o build/xdfkit.new ./cmd/xdfkit
-if cmp -s build/xdfkit.new build/xdfkit; then
-	rm build/xdfkit.new
+out=build/xdfkit$exe
+go build -ldflags "$(ldflags "$version")" -o "$out.new" ./cmd/xdfkit
+if cmp -s "$out.new" "$out"; then
+	rm "$out.new"
 else
-	mv build/xdfkit.new build/xdfkit
+	mv "$out.new" "$out"
 fi
 for a in "$@"; do
-	ln -sfn xdfkit "build/$a"
+	if [[ -n $exe ]]; then
+		printf '@"%%~dp0xdfkit.exe" %s %%*\r\n' "$a" >"build/$a.cmd"
+	else
+		ln -sfn xdfkit "build/$a"
+	fi
 done
