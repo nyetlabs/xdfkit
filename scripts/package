@@ -2,6 +2,7 @@
 # Write dist archives. Arguments: VERSION "alias alias ..." "goos/arch ...".
 # macOS and Linux are tar.gz with the aliases as symlinks. Windows is zip,
 # with the aliases as .cmd shims. darwin is archived as macos.
+# Release binaries omit the symbol table, DWARF, and local filesystem paths.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 cd "$root"
@@ -28,7 +29,7 @@ for spec in $platforms; do
 	stage=dist/$name
 	rm -rf "$stage"
 	mkdir -p "$stage"
-	CGO_ENABLED=0 GOOS=$goos GOARCH=$arch go build -ldflags "$(ldflags "$version")" -o "$stage/xdfkit$ext" ./cmd/xdfkit
+	CGO_ENABLED=0 GOOS=$goos GOARCH=$arch go build -trimpath -ldflags "-s -w $(ldflags "$version")" -o "$stage/xdfkit$ext" ./cmd/xdfkit
 	for a in $aliases; do
 		if [[ $goos == windows ]]; then
 			printf '@"%%~dp0xdfkit.exe" %s %%*\r\n' "$a" >"$stage/$a.cmd"

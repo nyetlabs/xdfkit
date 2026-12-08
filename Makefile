@@ -10,7 +10,7 @@
 #   make uninstall        remove what make install put there
 #   make schema           regenerate model/schema.json and model/kp-defaults.json
 #   make version          git describe (tags vX.Y.Z and vX.Y.Z-rcN)
-#   make package          dist archives for macos, linux, and windows
+#   make package          dist archives for macos, linux, and windows (stripped, -trimpath)
 #   make corpus           fetch the corpus submodule at its pinned commit (needs access)
 #   make corpus-bump      move the corpus submodule to the ecu-corpus head (commit it yourself)
 #
@@ -70,6 +70,7 @@ version:
 	@echo $(VERSION)
 
 # Each archive is xdfkit, its aliases, README.md, COPYING and COPYING.LESSER.
+# Release binaries are stripped (-s -w) and built with -trimpath.
 package:
 	scripts/package '$(VERSION)' '$(ALIASES)' '$(PLATFORMS)'
 
