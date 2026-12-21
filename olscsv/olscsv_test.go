@@ -1,6 +1,7 @@
 package olscsv
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,5 +47,15 @@ func TestReadWriteSample(t *testing.T) {
 func TestDetectMagic(t *testing.T) {
 	if !strings.HasPrefix(Magic, "Name;IdName;FolderName") {
 		t.Fatal(Magic)
+	}
+}
+
+func TestFmtFloatNegativeZero(t *testing.T) {
+	if got := fmtFloat(0); got != "0" {
+		t.Errorf("fmtFloat(0) = %q", got)
+	}
+	neg := math.Copysign(0, -1)
+	if got := fmtFloat(neg); got != "0" {
+		t.Errorf("fmtFloat(-0) = %q", got)
 	}
 }

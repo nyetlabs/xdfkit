@@ -6,11 +6,14 @@
 package model
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+
+	"go.nyet.org/xdfkit/canon"
 )
 
 // SchemaID names the schema version every model document carries.
@@ -130,16 +133,96 @@ type Value struct {
 	Description string     `json:"description,omitempty" doc:"Description of the quantity."`
 	Units       string     `json:"units,omitempty" doc:"Physical units."`
 	Precision   int        `json:"precision" doc:"Decimal places shown."`
-	Conversion  Conversion `json:"conversion" doc:"Raw to physical conversion."`
+	Conversion  Conversion `json:"conversion,omitzero" doc:"Raw to physical conversion. Omitted is identity (factor 1, offset 0)."`
 	Min         *float64   `json:"min,omitempty" doc:"Lowest value shown (display units). Omitted when the source has none or only the default raw span. KP stores the raw pair; read and write convert with the conversion."`
 	Max         *float64   `json:"max,omitempty" doc:"Highest value shown (display units). Omitted when the source has none or only the default raw span. KP stores the raw pair; read and write convert with the conversion."`
 }
 
+func (v *Value) UnmarshalJSON(b []byte) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	var t any
+	if err := d.Decode(&t); err != nil {
+		return err
+	}
+	type value struct {
+		Description string      `json:"description,omitempty"`
+		Units       string      `json:"units,omitempty"`
+		Precision   int         `json:"precision"`
+		Conversion  *Conversion `json:"conversion,omitempty"`
+		Min         *float64    `json:"min,omitempty"`
+		Max         *float64    `json:"max,omitempty"`
+	}
+	var x value
+	if err := canon.FromTree(t, &x); err != nil {
+		return err
+	}
+	*v = Value{Description: x.Description, Units: x.Units, Precision: x.Precision, Min: x.Min, Max: x.Max, Conversion: Conversion{Factor: 1}}
+	if x.Conversion != nil {
+		v.Conversion = *x.Conversion
+	}
+	return nil
+}
+
 // Conversion turns a raw cell into a physical value: factor * raw + offset.
+// JSON omits factor 1 and offset 0; a missing factor reads as 1.
 type Conversion struct {
-	Factor     float64 `json:"factor" doc:"Multiplier."`
-	Offset     float64 `json:"offset" doc:"Added after the multiplication."`
+	Factor     float64 `json:"factor,omitempty" doc:"Multiplier. Omitted is 1."`
+	Offset     float64 `json:"offset,omitempty" doc:"Added after the multiplication. Omitted is 0."`
 	Reciprocal bool    `json:"reciprocal,omitzero" doc:"Physical value is factor/raw + offset."`
+}
+
+func (c Conversion) IsZero() bool {
+	return !c.Reciprocal && c.Factor == 1 && c.Offset == 0
+}
+
+func (c Conversion) MarshalJSON() ([]byte, error) {
+	// Helper fields keep typed float spelling (5.0, not 5) through canon.
+	type conv struct {
+		Factor     *float64 `json:"factor,omitempty"`
+		Offset     *float64 `json:"offset,omitempty"`
+		Reciprocal bool     `json:"reciprocal,omitzero"`
+	}
+	var o conv
+	if c.Factor != 1 {
+		f := c.Factor
+		o.Factor = &f
+	}
+	if c.Offset != 0 {
+		off := c.Offset
+		o.Offset = &off
+	}
+	o.Reciprocal = c.Reciprocal
+	b, err := canon.Marshal(o)
+	if err != nil {
+		return nil, err
+	}
+	return bytes.TrimSpace(b), nil
+}
+
+func (c *Conversion) UnmarshalJSON(b []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*c = Conversion{Factor: 1}
+	for k, v := range raw {
+		var err error
+		switch k {
+		case "factor":
+			err = json.Unmarshal(v, &c.Factor)
+		case "offset":
+			err = json.Unmarshal(v, &c.Offset)
+		case "reciprocal":
+			err = json.Unmarshal(v, &c.Reciprocal)
+		default:
+			return fmt.Errorf("unknown field %q", k)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // View holds display settings.

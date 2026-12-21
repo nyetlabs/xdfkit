@@ -13,7 +13,7 @@ Every JSON and XDF output carries a stamp that tells whether its data was hand e
 
 Implemented in `canon/typed.go`. Tags and YAML edge cases: `go doc go.nyet.org/xdfkit/canon`.
 
-- Writing: integers as integer literals; whole floats with `.0`; other floats as the shorter of plain digits and scientific `E` form (capital E, no leading zeros in the exponent).
+- Writing: integers as integer literals; whole floats with `.0`; other floats as the shorter of plain digits and scientific `E` form (capital E, no leading zeros in the exponent). Negative zero is written as `0.0`. A field tagged `omitempty` or `omitzero` treats `-0` as zero and omits it.
 - Reading: integer fields accept any exact whole literal in range; other values error with the JSON path. Floats accept any number. Decimals and exponents are respelled to the typed form on normalize. Unknown fields are errors, except top-level `stamp`.
 - A respelled number (`1` as `1.0`, or `0.000031` as `3.1E-5`) is `mixed` under the jq digest but still converts. YAML keeps number spellings node for node.
 

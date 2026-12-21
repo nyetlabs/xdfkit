@@ -3,6 +3,7 @@ package canon
 import (
 	"bytes"
 	"math"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -24,6 +25,7 @@ type typed struct {
 	Maps   []inner           `json:"maps"`
 	Pair   [2]int32          `json:"pair"`
 	Opt    *float64          `json:"opt,omitempty"`
+	NegZ   float64           `json:"negz,omitzero"`
 	Zero   inner             `json:"zero,omitzero"`
 	Names  map[string]uint16 `json:"names"`
 	Raw    []byte            `json:"raw"`
@@ -50,7 +52,7 @@ func TestTypedWrite(t *testing.T) {
 			t.Errorf("missing %s in\n%s", want, got)
 		}
 	}
-	for _, absent := range []string{`"opt"`, `"zero"`, `"Skip"`, `"skip"`, `"Base"`} {
+	for _, absent := range []string{`"opt"`, `"negz"`, `"zero"`, `"Skip"`, `"skip"`, `"Base"`} {
 		if bytes.Contains(got, []byte(absent)) {
 			t.Errorf("unexpected %s in\n%s", absent, got)
 		}
@@ -72,8 +74,24 @@ func TestWholeFloats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if regexp.MustCompile(`(^|[^0-9])-0\.0([^0-9]|$)`).Match(got) {
+		t.Errorf("negative zero in\n%s", got)
+	}
+	if !bytes.Contains(got, []byte("0.0")) {
+		t.Errorf("missing 0.0 in\n%s", got)
+	}
 	if want := jq(t, got, canonArgs...); !bytes.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestOmitNegativeZero(t *testing.T) {
+	got, err := Marshal(typed{NegZ: math.Copysign(0, -1), Factor: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(got, []byte(`"negz"`)) {
+		t.Errorf("omitzero kept -0:\n%s", got)
 	}
 }
 

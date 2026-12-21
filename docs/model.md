@@ -8,7 +8,7 @@ The format-neutral model every reader converts into and every writer converts ou
 - Scope: schema 1 holds what the readers emit. Axes, conversions and record layouts are inlined. Shared lists and image identity are not in schema 1. It grows by optional fields; a breaking change bumps the version. `format-matrix.md` lists schema 1 next to the target.
 - Addresses: hex strings `"0x13D52"` (uppercase on write, either case on read, at most 8 digits). `address` is the file offset used against the image. Optional `cpu` on an object or axis is the ECU/CPU address when known (A2L/DAMOS before ME7 lowering; WinOLS `StartAddr.Cpu` / `DataAddr.Cpu`). KP has no separate CPU field.
 - Object `key` is the source id. A blank id leaves the key blank; repeated keys are allowed. Source id stays in `id`. XDF title holds the first word of `id`; the metadata file restores `key` and the full `id` (`stamp-and-metadata.md`).
-- JSON is canonical stamped form (`stamp-and-metadata.md`).
+- JSON is canonical stamped form (`stamp-and-metadata.md`). Negative zero is written as `0.0`. CSV writes `0`.
 
 ## Document
 
@@ -28,7 +28,7 @@ The format-neutral model every reader converts into and every writer converts ou
   - The reader stores the braced lowercase GUID, the title as `slot`, and the parsed `calculationmethod` as `index`. A module that is not a GUID, or a `calculationmethod` that is not hex, warns and leaves that element unused. The first checksum that parses is kept. Further checksums warn.
   - KP and CSV output ignore the field.
 - `categories`: `id`, `name` (KP folders).
-- `objects`: in source order. Each has `key`, `id`, `description`, `comment`, `categories`, `shape` (`value` / `1d` / `2d`), `inverse` (KP "2d Inverse", unconfirmed), `vislevel` (TunerPro level; 1 = WinOLS map-list marker / KP `Marked`; unmarked 0 writes as XDF level 2), `address`, optional `cpu`, `rows`, `cols`, `data` (`bits`, `endian`, `signed`, `float`), `value` (description, units, precision, conversion, optional min/max), optional `extremes`, `view` (`radix`, `difference`, `percent`, `original`), axes `x`/`y`, optional `alternates`.
+- `objects`: in source order. Each has `key`, `id`, `description`, `comment`, `categories`, `shape` (`value` / `1d` / `2d`), `inverse` (KP "2d Inverse", unconfirmed), `vislevel` (TunerPro level; 1 = WinOLS map-list marker / KP `Marked`; unmarked 0 writes as XDF level 2), `address`, optional `cpu`, `rows`, `cols`, `data` (`bits`, `endian`, `signed`, `float`), `value` (description, units, precision, optional conversion, optional min/max), optional `extremes`, `view` (`radix`, `difference`, `percent`, `original`), axes `x`/`y`, optional `alternates`.
 - `min` / `max`: display units; omitted when the source has none. XDF writer emits only when both are set. KP stores a raw typed pair per width (`kp-format.md`); convert with the map conversion. Missing model pair -> default raw span; KP default pair omitted from the model.
 - `extremes`: optional scan of the object's cells in a flash image (`xdfkit -f json -i`, or the four trailing columns on `xdfkit -f csv -i`). `min` / `max` are converted display units; `rawMin` / `rawMax` are the hex cells behind them. Not the definition's editing limits (`value.min` / `value.max`). Omitted when not scanned. A later write without `-i` keeps an existing object; `-i` replaces it. KP and XDF ignore it.
 - `view.radix`: 10, 16 or 2 (omitted is 10). WinOLS crashes on base 0. A defined axis with no storage is an 8-bit ordinal.
@@ -39,7 +39,7 @@ The format-neutral model every reader converts into and every writer converts ou
 
 ### Conversions
 
-- Model stores phys = factor*raw + offset (or reciprocal: phys = factor/raw + offset).
+- Model stores phys = factor*raw + offset (or reciprocal: phys = factor/raw + offset). JSON omits an identity conversion; a missing conversion, factor, or offset reads as factor 1 and offset 0. A present conversion omits factor 1 and offset 0.
 - DAMOS `/REP 0, B, C, 0` -> reciprocal with factor B/C, offset 0. General `/REP` internal = (A*phys + B) / (C*phys + D): C = 0 and D != 0 is linear (phys = (D*raw - B) / A when A != 0); other non-reciprocal forms warn and store factor 1.
 - A2L `RAT_FUNC` `COEFFS` (ASAM, internal = f(phys)): linear (a = d = e = 0) -> factor f/b, offset -c/b; reciprocal (a = b = d = 0, e != 0) -> factor c/e, offset -f/e.
 

@@ -157,11 +157,11 @@
       "additionalProperties": false,
       "properties": {
         "factor": {
-          "description": "Multiplier.",
+          "description": "Multiplier. Omitted is 1.",
           "type": "number"
         },
         "offset": {
-          "description": "Added after the multiplication.",
+          "description": "Added after the multiplication. Omitted is 0.",
           "type": "number"
         },
         "reciprocal": {
@@ -169,10 +169,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "factor",
-        "offset"
-      ],
+      "required": [],
       "type": "object"
     },
     "Data": {
@@ -488,7 +485,7 @@
       "properties": {
         "conversion": {
           "$ref": "#/$defs/Conversion",
-          "description": "Raw to physical conversion."
+          "description": "Raw to physical conversion. Omitted is identity (factor 1, offset 0)."
         },
         "description": {
           "description": "Description of the quantity.",
@@ -512,8 +509,7 @@
         }
       },
       "required": [
-        "precision",
-        "conversion"
+        "precision"
       ],
       "type": "object"
     },

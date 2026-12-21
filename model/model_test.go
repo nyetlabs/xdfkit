@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -17,6 +18,8 @@ import (
 )
 
 var update = flag.Bool("update", false, "rewrite schema.json and kp-defaults.json")
+
+var negZeroJSON = regexp.MustCompile(`-0\.0([^0-9]|$)`)
 
 // packModels runs fn in parallel on every ecuxplot pack whose file name
 // starts with prefix, with the KP bytes, the parsed file and the model's
@@ -110,6 +113,15 @@ func TestKPNoTemplate(t *testing.T) {
 		b, _ := canon.Marshal(back)
 		if !bytes.Equal(a, b) {
 			t.Fatal("model differs after KP output without a template")
+		}
+	})
+}
+
+// TestNoNegativeZero: pack JSON writes 0.0 for a KP negative zero, never -0.0.
+func TestNoNegativeZero(t *testing.T) {
+	packModels(t, "", func(t *testing.T, _ []byte, _ *kp.File, js []byte) {
+		if negZeroJSON.Match(js) {
+			t.Fatal("JSON contains -0.0")
 		}
 	})
 }
@@ -372,6 +384,71 @@ func TestSchemaValidates(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+// TestConversionJSON: omitted conversion and factor read as 1, omitted offset
+// as 0, and identity conversion is omitted. Explicit factor 0 stays 0.
+func TestConversionJSON(t *testing.T) {
+	read := func(js string) Conversion {
+		t.Helper()
+		var c Conversion
+		if err := json.Unmarshal([]byte(js), &c); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	if c := read(`{}`); c.Factor != 1 || c.Offset != 0 || c.Reciprocal {
+		t.Fatalf("empty: %+v", c)
+	}
+	if c := read(`{"offset": -48.0}`); c.Factor != 1 || c.Offset != -48 {
+		t.Fatalf("offset only: %+v", c)
+	}
+	if c := read(`{"factor": 0}`); c.Factor != 0 {
+		t.Fatalf("explicit 0: %+v", c)
+	}
+	var m Model
+	js := []byte(`{"schema":"xdfkit-model/1","objects":[{"id":"A","shape":"value","address":"0x0","rows":1,"cols":1,"data":{"bits":8},"value":{"precision":0}}]}`)
+	if err := canon.Unmarshal(js, &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Objects[0].Value.Conversion.Factor != 1 {
+		t.Fatalf("canon omitted conversion: %+v", m.Objects[0].Value.Conversion)
+	}
+	js = []byte(`{"schema":"xdfkit-model/1","objects":[{"id":"A","shape":"value","address":"0x0","rows":1,"cols":1,"data":{"bits":8},"value":{"precision":0,"conversion":{}}}]}`)
+	if err := canon.Unmarshal(js, &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Objects[0].Value.Conversion.Factor != 1 {
+		t.Fatalf("canon empty conversion: %+v", m.Objects[0].Value.Conversion)
+	}
+	out, err := canon.Marshal(Conversion{Factor: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out) != "{}\n" {
+		t.Fatalf("identity conversion write: %s", out)
+	}
+	out, err = canon.Marshal(Value{Precision: 0, Conversion: Conversion{Factor: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out) != "{\n  \"precision\": 0\n}\n" {
+		t.Fatalf("identity value write: %s", out)
+	}
+	out, err = canon.Marshal(Conversion{Factor: 0.75, Offset: -48})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out) != "{\n  \"factor\": 0.75,\n  \"offset\": -48.0\n}\n" {
+		t.Fatalf("scaled write: %s", out)
+	}
+	out, err = canon.Marshal(Conversion{Factor: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out, []byte(`"factor": 0.0`)) {
+		t.Fatalf("explicit 0 write: %s", out)
+	}
 }
 
 // TestOmittedBase writes an omitted display radix as 10, keeps an explicit

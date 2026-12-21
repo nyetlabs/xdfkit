@@ -533,5 +533,8 @@ func emptyDash(s string) string {
 }
 
 func fmtFloat(f float64) string {
+	if f == 0 {
+		return "0"
+	}
 	return strconv.FormatFloat(f, 'g', -1, 64)
 }

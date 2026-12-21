@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -323,12 +324,14 @@ func (m *Model) KP(template *kp.File) (*kp.File, error) {
 		folders[c.ID] = r
 	}
 	maps := map[string][]map[string]any{}
+	tmaps := map[string][]*kp.Map{}
 	for i, o := range tm.Objects {
 		r, err := residue(mapDisplay(t.Project.Maps[i]), o.kpMap(i))
 		if err != nil {
 			return nil, err
 		}
 		maps[o.Key] = append(maps[o.Key], r)
+		tmaps[o.Key] = append(tmaps[o.Key], t.Project.Maps[i])
 	}
 
 	for _, c := range m.Categories {
@@ -344,10 +347,13 @@ func (m *Model) KP(template *kp.File) (*kp.File, error) {
 	}
 	for i, o := range m.Objects {
 		var r map[string]any
+		var tmpl *kp.Map
 		fromTemplate := false
 		if q := maps[o.Key]; len(q) > 0 {
 			r = q[0]
 			maps[o.Key] = q[1:]
+			tmpl = tmaps[o.Key][0]
+			tmaps[o.Key] = tmaps[o.Key][1:]
 			fromTemplate = true
 		} else {
 			r = map[string]any{}
@@ -363,6 +369,9 @@ func (m *Model) KP(template *kp.File) (*kp.File, error) {
 		km := new(kp.Map)
 		if err := restore(km, o.kpMap(i), r); err != nil {
 			return nil, fmt.Errorf("object %s: %w", o.Key, err)
+		}
+		if tmpl != nil {
+			keepEqualFloats(km, tmpl)
 		}
 		if !fromTemplate {
 			kpValueRange(km, o)
@@ -550,6 +559,47 @@ func kpDataOrg(d Data) kp.DataOrg {
 		return 4 + le
 	}
 	return 1
+}
+
+// keepEqualFloats copies src's float bits onto dst where the values compare
+// equal, so a template -0 survives a JSON round trip that wrote 0.0.
+func keepEqualFloats(dst, src any) {
+	keepFloats(reflect.ValueOf(dst), reflect.ValueOf(src))
+}
+
+func keepFloats(dst, src reflect.Value) {
+	if !dst.IsValid() || !src.IsValid() {
+		return
+	}
+	if dst.Kind() == reflect.Pointer {
+		if dst.IsNil() || src.Kind() != reflect.Pointer || src.IsNil() {
+			return
+		}
+		keepFloats(dst.Elem(), src.Elem())
+		return
+	}
+	if dst.Kind() != src.Kind() {
+		return
+	}
+	switch dst.Kind() {
+	case reflect.Float32, reflect.Float64:
+		if dst.CanSet() && dst.Float() == src.Float() {
+			dst.SetFloat(src.Float())
+		}
+	case reflect.Struct:
+		for i := 0; i < dst.NumField(); i++ {
+			if dst.Type().Field(i).IsExported() {
+				keepFloats(dst.Field(i), src.Field(i))
+			}
+		}
+	case reflect.Array, reflect.Slice:
+		if dst.Len() != src.Len() {
+			return
+		}
+		for i := 0; i < dst.Len(); i++ {
+			keepFloats(dst.Index(i), src.Index(i))
+		}
+	}
 }
 
 func valueFromKP(v kp.Value, precision int, reciprocal bool) Value {

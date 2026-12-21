@@ -18,6 +18,7 @@ Converts map definitions between WinOLS KP, WinOLS CSV, A2L, DAMOS, TunerPro XDF
     - Lossy: UI-only columns (ViewMode, RWin, SkipBytes, …) are omitted or defaulted on write. Folders become model categories.
     - With `-i`, appends scanned cell extremes (`Value min` / `Value max` / `Value min*1` / `Value max*1`). Does not fill `ValueRangeMin`/`Max`. A read ignores those trailing columns.
     - WinOLS also exports the same columns as JSON (`{"maps":[...]}`). That export is a field oracle alongside CSV (`kp-format.md`).
+    - Negative zero is written as `0`.
   - Edit stamp on every JSON output (model and metadata file): `stamp-and-metadata.md`. With `-i` on JSON output, each object gains optional `extremes` (`model.md`).
 - Inputs: KP 1xx and non-hybrid 2xx/3xx (as ecuxplot mapdump); V2 hybrids (245-class), 5xx, and 8xx read-only (`kp-format.md`); A2L; DAMOS `.dam`; WinOLS CSV; JSON/YAML; XDF with metadata file if present.
 - No licensed WinOLS options assumed. Route into WinOLS is KP. No A2L or DAMOS writers (WinOLS import is one-way through the licensed Damos plugin).

@@ -972,7 +972,7 @@ func javaFixed(f float64, prec int) string {
 	if prec > 0 {
 		s += "." + string(digits[point:point+prec])
 	}
-	if math.Signbit(f) {
+	if math.Signbit(f) && f != 0 {
 		s = "-" + s
 	}
 	return s

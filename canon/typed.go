@@ -91,8 +91,10 @@ func empty(v reflect.Value) bool {
 		return v.Len() == 0
 	case reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
-		reflect.Float32, reflect.Float64, reflect.Interface, reflect.Pointer:
+		reflect.Interface, reflect.Pointer:
 		return v.IsZero()
+	case reflect.Float32, reflect.Float64:
+		return v.Float() == 0 // +0 and -0
 	}
 	return false
 }
@@ -100,6 +102,9 @@ func empty(v reflect.Value) bool {
 func zero(v reflect.Value) bool {
 	if z, ok := v.Interface().(interface{ IsZero() bool }); ok {
 		return (v.Kind() != reflect.Pointer || !v.IsNil()) && z.IsZero()
+	}
+	if v.Kind() == reflect.Float32 || v.Kind() == reflect.Float64 {
+		return v.Float() == 0
 	}
 	return v.IsZero()
 }
@@ -208,6 +213,9 @@ func mapKey(k reflect.Value) (string, error) {
 func float(f float64, bits int) (json.Number, error) {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return "", fmt.Errorf("canon: %v is not a JSON number", f)
+	}
+	if f == 0 {
+		f = 0 // JSON has no signed zero; write 0.0
 	}
 	if f == math.Trunc(f) {
 		return json.Number(strconv.FormatFloat(f, 'f', -1, bits) + ".0"), nil
