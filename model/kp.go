@@ -376,7 +376,7 @@ func (m *Model) KP(template *kp.File) (*kp.File, error) {
 		if !fromTemplate {
 			kpValueRange(km, o)
 		}
-		km.Index, km.Key = i, o.Key
+		km.Index, km.Key, km.Nolint = i, o.Key, o.Nolint
 		f.Project.Maps = append(f.Project.Maps, km)
 	}
 	return &f, nil
@@ -457,6 +457,7 @@ func objectFromKP(km *kp.Map, inFolder bool) *Object {
 		o.Shape = "value"
 	}
 	valueRangeFromKP(km, o)
+	o.Nolint = km.Nolint
 	return o
 }
 

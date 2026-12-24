@@ -100,6 +100,7 @@ It finds:
 - Axes that show the wrong axis points in WinOLS. These are fixed.
 - Axes whose values make no sense, usually a wrong address or size. These are only listed.
 - Out-of-date map end addresses. These are fixed.
+- Maps whose data spans share a byte. These are only listed.
 
 ## Sending a file
 

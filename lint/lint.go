@@ -55,7 +55,7 @@ type Fix struct {
 }
 
 // Finding is one problem with one axis (address and point count) or one map
-// (start address and byte length, rules MP01 to RC02), with the evidence and the
+// (start address and byte length, rules MP01 to RC02 and MP02), with the evidence and the
 // proposed fix.
 type Finding struct {
 	ID         string         `json:"id"` // RULE@0xADDR:POINTS
@@ -114,6 +114,25 @@ func Family(img []byte) (string, string, error) {
 	return "", "", fmt.Errorf("unknown ECU family %s; give the family (%s or %s)", id, ME7, M3)
 }
 
+// Known reports whether rule is a lint rule id.
+func Known(rule string) bool {
+	switch rule {
+	case "DS01", "DS02", "DS03", "AX01", "AX02", "XR01", "MP01", "MP02", "RC01", "RC02":
+		return true
+	}
+	return false
+}
+
+func ignores(m *kp.Map, rule string) bool {
+	for _, e := range m.Nolint {
+		id, _, _ := strings.Cut(e, ":")
+		if strings.TrimSpace(id) == rule {
+			return true
+		}
+	}
+	return false
+}
+
 // Lint checks every defined image axis of every map.
 func Lint(f *kp.File, img []byte, opt Options) (Report, error) {
 	r := Report{Family: opt.Family, FamilySource: "option"}
@@ -147,6 +166,25 @@ func Lint(f *kp.File, img []byte, opt Options) (Report, error) {
 		add(check(m.X, int(m.Cols), m.Y, int(m.Rows), img, r.Family), m, "x")
 		add(check(m.Y, int(m.Rows), m.X, int(m.Cols), img, r.Family), m, "y")
 	}
+	r.Findings = append(r.Findings, checkOverlap(f.Project.Maps)...)
+	byIndex := map[int]*kp.Map{}
+	for _, m := range f.Project.Maps {
+		byIndex[m.Index] = m
+	}
+	kept := r.Findings[:0]
+	for _, fd := range r.Findings {
+		drop := len(fd.Maps) > 0
+		for _, ref := range fd.Maps {
+			if m := byIndex[ref.Index]; m == nil || !ignores(m, fd.Rule) {
+				drop = false
+				break
+			}
+		}
+		if !drop {
+			kept = append(kept, fd)
+		}
+	}
+	r.Findings = kept
 	sort.Slice(r.Findings, func(i, j int) bool {
 		a, b := r.Findings[i], r.Findings[j]
 		return a.Addr < b.Addr || a.Addr == b.Addr && a.ID < b.ID
@@ -337,6 +375,108 @@ func axisInOther(r Record, m *kp.Map, spans []mapSpan) bool {
 		}
 	}
 	return false
+}
+
+// checkOverlap applies rule MP02: two maps whose data spans share a byte.
+// Spans that only touch are not a finding. A map with no length is skipped.
+// A same-span pair is allowed when the display differs, or when the same map
+// is filed in another folder.
+func checkOverlap(maps []*kp.Map) []Finding {
+	type span struct {
+		m *kp.Map
+		n int
+	}
+	var spans []span
+	for _, m := range maps {
+		if n := mapBytes(m); n > 0 {
+			spans = append(spans, span{m, n})
+		}
+	}
+	var out []Finding
+	for i := 0; i < len(spans); i++ {
+		for j := i + 1; j < len(spans); j++ {
+			a, b := spans[i], spans[j]
+			if a.m.Start > b.m.Start || a.m.Start == b.m.Start && a.m.Index > b.m.Index {
+				a, b = b, a
+			}
+			ae, be := a.m.Start+uint32(a.n), b.m.Start+uint32(b.n)
+			if a.m.Start >= be || b.m.Start >= ae {
+				continue
+			}
+			if a.m.Start == b.m.Start && a.n == b.n && allowedAlias(a.m, b.m) {
+				continue
+			}
+			kind := "different starts"
+			switch {
+			case a.m.Start == b.m.Start && a.n == b.n:
+				kind = "same span"
+			case a.m.Start == b.m.Start:
+				kind = "same start with a different span"
+			}
+			out = append(out, Finding{
+				ID:         fmt.Sprintf("MP02@0x%x:%d:%d:0x%x:%d:%d", a.m.Start, a.n, a.m.Index, b.m.Start, b.n, b.m.Index),
+				Rule:       "MP02",
+				Confidence: None,
+				Message:    fmt.Sprintf("%s at 0x%x and %s at 0x%x: %s", mapLabel(a.m), a.m.Start, mapLabel(b.m), b.m.Start, kind),
+				Addr:       a.m.Start,
+				Points:     a.n,
+				Maps: []AxisRef{
+					{Index: a.m.Index, Key: a.m.Key, ID: a.m.ID, Name: a.m.Name},
+					{Index: b.m.Index, Key: b.m.Key, ID: b.m.ID, Name: b.m.Name},
+				},
+			})
+		}
+	}
+	return out
+}
+
+// allowedAlias reports a same-span pair that lint leaves alone: a unit or
+// scale alias, or the same map filed in another folder.
+func allowedAlias(a, b *kp.Map) bool {
+	if displayDiffers(a, b) {
+		return true
+	}
+	return a.ID == b.ID && a.FolderID != b.FolderID && sameLayout(a, b)
+}
+
+func displayDiffers(a, b *kp.Map) bool {
+	if valueDiffers(a.Value, a.Reciprocal, b.Value, b.Reciprocal) {
+		return true
+	}
+	return axisDisplayDiffers(a.X, b.X) || axisDisplayDiffers(a.Y, b.Y)
+}
+
+func axisDisplayDiffers(a, b *kp.Axis) bool {
+	return a != nil && b != nil && a.Defined && b.Defined && valueDiffers(a.Value, a.Reciprocal, b.Value, b.Reciprocal)
+}
+
+func valueDiffers(a kp.Value, ar bool, b kp.Value, br bool) bool {
+	return a.Units != b.Units || a.Factor != b.Factor || a.Offset != b.Offset || ar != br
+}
+
+func sameLayout(a, b *kp.Map) bool {
+	return a.Rows == b.Rows && a.Cols == b.Cols && a.DataOrg == b.DataOrg && a.Signed == b.Signed && a.Type == b.Type &&
+		sameAxisLayout(a.X, b.X) && sameAxisLayout(a.Y, b.Y)
+}
+
+func sameAxisLayout(a, b *kp.Axis) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	if a.Defined != b.Defined {
+		return false
+	}
+	return !a.Defined || a.Addr == b.Addr && a.DataOrg.Width() == b.DataOrg.Width()
+}
+
+func mapLabel(m *kp.Map) string {
+	if m.Key != "" {
+		return m.Key
+	}
+	if m.ID != "" {
+		return m.ID
+	}
+	return m.Name
 }
 
 // checkEnd applies rule MP01: WinOLS writes a map's end address as start +

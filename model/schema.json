@@ -293,6 +293,13 @@
           "description": "The source id. Empty when the id is blank. A repeated key is allowed.",
           "type": "string"
         },
+        "nolint": {
+          "description": "Lint rules this object ignores, each RULE: reason. KP and XDF do not store this field.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "rows": {
           "description": "Number of rows.",
           "type": "integer"

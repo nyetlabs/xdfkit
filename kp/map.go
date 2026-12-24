@@ -7,6 +7,7 @@ import "math"
 type Map struct {
 	Index          int         `json:"index" kp:"-"`
 	Key            string      `json:"-" kp:"-"`                // model object key when the map came from model JSON; lint only
+	Nolint         []string    `json:"-" kp:"-"`                // model nolint when the map came from model JSON; lint only
 	Marked         byte        `json:"marked"`                  // 0 or 1: WinOLS map-list marker (Insert/delete marker; Only marked / Only unmarked)
 	LinkID         int32       `json:"linkId,omitzero" kp:"v2"` // -1: id of a linked map, -1 for none (unconfirmed)
 	Comment        string      `json:"comment,omitzero" kp:"v2"`

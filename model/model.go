@@ -106,6 +106,7 @@ type Object struct {
 	X           *Axis       `json:"x,omitempty" doc:"Column axis."`
 	Y           *Axis       `json:"y,omitempty" doc:"Row axis."`
 	Alternates  []Alternate `json:"alternates,omitempty" doc:"Other displays of the same cells. Address and storage stay on this object."`
+	Nolint      []string    `json:"nolint,omitempty" doc:"Lint rules this object ignores, each RULE: reason. KP and XDF do not store this field."`
 }
 
 // Alternate is another display of an object's cells: a second unit or
@@ -307,6 +308,31 @@ func (m *Model) Check() error {
 	for i, o := range m.Objects {
 		if o == nil {
 			return fmt.Errorf("objects[%d] is null", i)
+		}
+		if err := o.checkLint(); err != nil {
+			return fmt.Errorf("objects[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
+func knownLint(rule string) bool {
+	switch rule {
+	case "DS01", "DS02", "DS03", "AX01", "AX02", "XR01", "MP01", "MP02", "RC01", "RC02":
+		return true
+	}
+	return false
+}
+
+func (o *Object) checkLint() error {
+	for _, e := range o.Nolint {
+		rule, reason, ok := strings.Cut(e, ":")
+		rule, reason = strings.TrimSpace(rule), strings.TrimSpace(reason)
+		if !ok || reason == "" {
+			return fmt.Errorf("nolint %q, want RULE: reason", e)
+		}
+		if !knownLint(rule) {
+			return fmt.Errorf("nolint %q: unknown rule", e)
 		}
 	}
 	return nil

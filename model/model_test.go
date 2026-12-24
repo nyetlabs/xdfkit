@@ -301,6 +301,31 @@ func TestKeys(t *testing.T) {
 	}
 }
 
+func TestNolint(t *testing.T) {
+	o := &Object{ID: "A", Shape: "value", Address: 1, Data: Data{Bits: 8}, Nolint: []string{"XR01: blank axis"}}
+	m := &Model{Schema: SchemaID, Objects: []*Object{o}}
+	if err := m.Check(); err != nil {
+		t.Fatal(err)
+	}
+	f, err := m.KP(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.Project.Maps[0].Nolint, ","); got != "XR01: blank axis" {
+		t.Errorf("nolint %q", got)
+	}
+	back := FromKP(f)
+	if len(back.Objects[0].Nolint) != 1 || back.Objects[0].Nolint[0] != "XR01: blank axis" {
+		t.Errorf("from KP %+v", back.Objects[0].Nolint)
+	}
+	for _, bad := range []string{"XR01", "XR01:", "NOPE: reason", ": reason"} {
+		m.Objects[0].Nolint = []string{bad}
+		if err := m.Check(); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}
+
 func TestReference(t *testing.T) {
 	sha := strings.Repeat("0", 64)
 	for _, c := range []struct {

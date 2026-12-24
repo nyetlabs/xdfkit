@@ -16,8 +16,9 @@ import (
 // want counts map axes per rule, from the prototype run on ecuxplot's data
 // (the archived packs, with OEM images from the corpus)
 // (keyed by map ID and axis, as the prototype did). MP01, which the prototype
-// lacked, counts map IDs with a stale end address. RC01, which it lacked too,
-// counts maps and axes at odd addresses, and takes over the prototype's DS03
+// lacked, counts map IDs with a stale end address. MP02 counts maps named by
+// an overlap. RC01, which it lacked too, counts maps and axes at odd
+// addresses, and takes over the prototype's DS03
 // and XR01 on KFFRMIN X and LAMFA X (8D0907551G, 4Z7907551R), XR01 on LAMFA X
 // (06A906032HS, 8N0906018CB) and on KFMLDMN Y (4D1907558). RC02 finds
 // nothing in these packs. 8D0907558M's DS02 and AX01 differ: the prototype read
@@ -26,17 +27,17 @@ import (
 // byte only when it is a plausible count or the axis declares a header.
 var want = map[string]map[string]int{
 	"06A906032HS": {"DS03": 7, "RC01": 26},
-	"06A906032LP": {"DS01": 16, "DS03": 6, "XR01": 1, "RC01": 30},
-	"4D1907558":   {"DS03": 1, "AX02": 3, "XR01": 5, "RC01": 6},
-	"4Z7907551AA": {"XR01": 1, "MP01": 26, "RC01": 4},
+	"06A906032LP": {"DS01": 16, "DS03": 6, "MP02": 1, "XR01": 1, "RC01": 30},
+	"4D1907558":   {"DS03": 1, "AX02": 3, "MP02": 39, "XR01": 5, "RC01": 6},
+	"4Z7907551AA": {"XR01": 1, "MP01": 26, "MP02": 7, "RC01": 4},
 	"4Z7907551R":  {"DS01": 24, "RC01": 44},
-	"8D0907551F":  {"DS01": 20, "XR01": 2, "RC01": 45},
+	"8D0907551F":  {"DS01": 20, "MP02": 450, "XR01": 2, "RC01": 45},
 	"8D0907551G":  {"DS01": 23, "RC01": 18},
-	"8D0907551H":  {"XR01": 3},
-	"8D0907551K":  {"XR01": 2, "MP01": 64},
-	"8D0907551M":  {"DS01": 1, "XR01": 3, "MP01": 13},
-	"8D0907558E":  {"DS02": 216},
-	"8D0907558M":  {"DS02": 68, "AX01": 10, "XR01": 9, "MP01": 333},
+	"8D0907551H":  {"MP02": 7, "XR01": 3},
+	"8D0907551K":  {"XR01": 2, "MP01": 64, "MP02": 8, "RC01": 2},
+	"8D0907551M":  {"DS01": 1, "XR01": 3, "MP01": 13, "MP02": 16},
+	"8D0907558E":  {"DS02": 216, "MP02": 3},
+	"8D0907558M":  {"DS02": 68, "AX01": 10, "XR01": 10, "MP01": 333, "MP02": 49},
 	"8N0906018CB": {"DS01": 13, "RC01": 25},
 }
 
@@ -79,7 +80,7 @@ func TestLint(t *testing.T) {
 					if k == "" {
 						k = `"` + m.Name + `"`
 					}
-					k += "/" + m.Axis
+					k = fd.Rule + " " + k + "/" + m.Axis
 					if !seen[k] {
 						seen[k] = true
 						got[fd.Rule]++
@@ -134,6 +135,50 @@ func TestApply(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestIgnoreSharedAxis(t *testing.T) {
+	var c fixtureCase
+	for _, x := range fixtureCases(t) {
+		if x.Name == "me7" {
+			c = x
+		}
+	}
+	f, img := c.build(t)
+	var maps []*kp.Map
+	for _, m := range f.Project.Maps {
+		if m.ID == "SHARED_A" || m.ID == "SHARED_B" {
+			maps = append(maps, m)
+		}
+	}
+	if len(maps) != 2 {
+		t.Fatalf("shared maps %d", len(maps))
+	}
+	maps[0].Nolint = []string{"DS01: first only"}
+	r, err := Lint(f, img, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasFinding(r, "DS01@0x1010:4") {
+		t.Fatal("one ignore dropped the shared finding")
+	}
+	maps[1].Nolint = []string{"DS01: second too"}
+	r, err = Lint(f, img, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hasFinding(r, "DS01@0x1010:4") {
+		t.Fatal("both ignores kept the shared finding")
+	}
+}
+
+func hasFinding(r Report, id string) bool {
+	for _, fd := range r.Findings {
+		if fd.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 func TestAxisRefKey(t *testing.T) {

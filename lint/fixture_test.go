@@ -25,16 +25,19 @@ type fixtureAxis struct {
 }
 
 type fixtureMap struct {
-	ID   string       `json:"id"`
-	Addr model.Addr   `json:"addr"`
-	Bits int          `json:"bits"`
-	Cols int          `json:"cols"` // points without an x axis
-	Rows int          `json:"rows"` // points without a y axis
-	At   *model.Addr  `json:"at"`   // where data is written; default addr
-	Data []int        `json:"data"` // bytes
-	End  *model.Addr  `json:"end"`
-	X    *fixtureAxis `json:"x"`
-	Y    *fixtureAxis `json:"y"`
+	ID     string       `json:"id"`
+	Addr   model.Addr   `json:"addr"`
+	Bits   int          `json:"bits"`
+	Cols   int          `json:"cols"` // points without an x axis
+	Rows   int          `json:"rows"` // points without a y axis
+	At     *model.Addr  `json:"at"`   // where data is written; default addr
+	Data   []int        `json:"data"` // bytes
+	End    *model.Addr  `json:"end"`
+	Folder int          `json:"folder"`
+	Units  string       `json:"units"`
+	Factor *float64     `json:"factor"`
+	X      *fixtureAxis `json:"x"`
+	Y      *fixtureAxis `json:"y"`
 }
 
 type fixtureCase struct {
@@ -132,10 +135,18 @@ func (c *fixtureCase) build(t *testing.T) (*kp.File, []byte) {
 		if fm.Bits > 8 {
 			d = model.Data{Bits: fm.Bits, Endian: "big"}
 		}
-		m.Objects = append(m.Objects, &model.Object{
+		factor := 1.0
+		if fm.Factor != nil {
+			factor = *fm.Factor
+		}
+		o := &model.Object{
 			ID: fm.ID, Shape: shape, Address: fm.Addr, Rows: rows, Cols: cols,
-			Data: d, Value: model.Value{Conversion: model.Conversion{Factor: 1}}, X: x, Y: y,
-		})
+			Data: d, Value: model.Value{Units: fm.Units, Conversion: model.Conversion{Factor: factor}}, X: x, Y: y,
+		}
+		if fm.Folder != 0 {
+			o.Categories = []int{fm.Folder}
+		}
+		m.Objects = append(m.Objects, o)
 	}
 	m.AssignKeys()
 	f, err := m.KP(nil)
