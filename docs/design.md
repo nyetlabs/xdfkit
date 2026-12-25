@@ -104,4 +104,4 @@ flowchart LR
 - XDF + metadata → JSON equals source JSON (`go test ./xdf ./api`); edited XDF warns and reconciles.
 - Stamps: both digests clean; value change → `edited`; number respelling → `mixed`.
 - Feature sweeps: JSON differs only in the changed field.
-- WinOLS 2.24 / TunerPro: checked by hand. A2L against ASAM and known files. DAMOS against corpus definition for 06A906032S.
+- WinOLS 2.24 / TunerPro: checked by hand. A2L against ASAM and known files. A2L and DAMOS refs in the corpus (`docs/corpus.md`) against the matching origin definition on ids and addresses. DAMOS also against the committed `testdata/damos/` fixtures and the KP/XDF round-trip.

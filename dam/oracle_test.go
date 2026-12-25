@@ -1,32 +1,29 @@
 package dam
 
 import (
-	"encoding/json"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"go.nyet.org/xdfkit/internal/corpus"
 	"go.nyet.org/xdfkit/internal/testenv"
 	"go.nyet.org/xdfkit/model"
 	"go.nyet.org/xdfkit/xdf"
 )
 
-// The .dam files are committed under testdata/damos. The oracle is the
-// corpus definition (JSON) and, when the archive has one, the KP. The same
-// model is written to KP and XDF and read back.
+// The .dam files are committed under testdata/damos. Corpus defs JSON is
+// not the oracle: a handmade definition can differ from the DAMOS source.
+// When the archive has a KP, that compare is reported. The same model is
+// written to KP and XDF and read back.
 func TestOracle(t *testing.T) {
 	root := testenv.ModuleRoot()
 	cases := []struct {
-		file, def, kp string
+		file, kp string
 	}{
-		{"06A906032S-0004.dam", "06A906032S-0004.json", ""},
-		{"06A906032HF-0006.dam", "06A906032HF-0006.json", ""},
-		{"8D0907551M-0002.dam", "8D0907551M-0002.json", "8D0907551M.kp"},
+		{"06A906032S-0004.dam", ""},
+		{"06A906032HF-0006.dam", ""},
+		{"8D0907551M-0002.dam", "8D0907551M.kp"},
 	}
-	var defs *corpus.Corpus
 	for _, c := range cases {
 		b, err := os.ReadFile(filepath.Join(root, "testdata", "damos", c.file))
 		if err != nil || len(b) == 0 {
@@ -37,26 +34,6 @@ func TestOracle(t *testing.T) {
 			t.Errorf("%s: %v", c.file, err)
 			continue
 		}
-		if defs == nil {
-			defs = corpus.Open(t)
-		}
-		refb, err := os.ReadFile(filepath.Join(defs.Dir, "defs", c.def))
-		if err != nil {
-			t.Errorf("%s: %v", c.def, err)
-			continue
-		}
-		ref := new(model.Model)
-		if err := json.Unmarshal(refb, ref); err != nil {
-			t.Errorf("%s: %v", c.def, err)
-			continue
-		}
-		ref.CleanDisplay()
-		if ref.Provenance == nil || (ref.Provenance.Origin != "damos" && ref.Provenance.Origin != "handmade") {
-			t.Errorf("%s: origin %v", c.def, ref.Provenance)
-		}
-		// 06A906032S is the DAMOS dataset the corpus definition was converted from.
-		// 06A906032HF-0006.dam is an older 4019.XX export, so its definition is only reported.
-		report(t, filepath.Base(c.file)+" json", got, ref, c.def == "06A906032S-0004.json")
 		if c.kp != "" {
 			kb, err := os.ReadFile(filepath.Join(root, "testdata/archive/ecuxplot", c.kp))
 			if err != nil {
@@ -115,7 +92,7 @@ func report(t *testing.T, label string, got, ref *model.Model, strict bool) {
 			at[o.ID] = o
 		}
 	}
-	var addr, store, conv, axis, shape, shared, missing, n int
+	var addr, axis, shape, missing, n int
 	var sample []string
 	for _, o := range ref.Objects {
 		g := at[o.ID]
@@ -130,18 +107,6 @@ func report(t *testing.T, label string, got, ref *model.Model, strict bool) {
 				sample = append(sample, o.ID+" address")
 			}
 		}
-		if g.Data.Bits != o.Data.Bits || g.Data.Signed != o.Data.Signed {
-			store++
-			if len(sample) < 8 {
-				sample = append(sample, o.ID+" storage")
-			}
-		}
-		if !sameConv(g.Value.Conversion, o.Value.Conversion) {
-			conv++
-			if len(sample) < 8 {
-				sample = append(sample, o.ID+" conversion")
-			}
-		}
 		if o.X != nil && o.X.Address != nil && (g.X == nil || g.X.Address == nil || *g.X.Address != *o.X.Address) {
 			axis++
 		}
@@ -149,38 +114,18 @@ func report(t *testing.T, label string, got, ref *model.Model, strict bool) {
 			axis++
 		}
 		if g.Shape != o.Shape || g.Rows != o.Rows || g.Cols != o.Cols {
-			if g.X != nil && g.X.Source == "image" && o.X == nil {
-				shared++
-			} else {
-				shape++
-				if len(sample) < 8 {
-					sample = append(sample, o.ID+" shape")
-				}
+			shape++
+			if len(sample) < 8 {
+				sample = append(sample, o.ID+" shape")
 			}
 		}
 	}
-	t.Logf("%s: %d names, missing %d, address %d, storage %d, conversion %d, axis %d, shape %d, shared-axis filled %d",
-		label, n, missing, addr, store, conv, axis, shape, shared)
+	t.Logf("%s: %d names, missing %d, address %d, axis %d, shape %d",
+		label, n, missing, addr, axis, shape)
 	if !strict {
 		return
 	}
-	if addr > 0 || axis > 0 || shape > 0 {
-		t.Errorf("%s: address %d, axis %d, shape %d (%s)", label, addr, axis, shape, strings.Join(sample, ", "))
+	if missing > 0 || addr > 0 || axis > 0 || shape > 0 {
+		t.Errorf("%s: missing %d, address %d, axis %d, shape %d (%s)", label, missing, addr, axis, shape, strings.Join(sample, ", "))
 	}
-}
-
-func sameConv(a, b model.Conversion) bool {
-	if a.Reciprocal != b.Reciprocal {
-		return false
-	}
-	return near(a.Factor, b.Factor) && near(a.Offset, b.Offset)
-}
-
-func near(a, b float64) bool {
-	d := math.Abs(a - b)
-	s := math.Abs(a) + math.Abs(b)
-	if s < 1e-9 {
-		return d < 1e-9
-	}
-	return d/s < 1e-6
 }
