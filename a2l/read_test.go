@@ -179,7 +179,7 @@ func TestRead(t *testing.T) {
 		t.Fatalf("map axes x %+v y %+v", mp.X, mp.Y)
 	}
 	sst := byID["SST"]
-	if sst == nil || sst.Shape != "1d" || sst.Address != 0x102 || sst.CPU == nil || *sst.CPU != 0x800102 || sst.Cols != 4 || sst.Data.Bits != 16 {
+	if sst == nil || sst.Shape != "1d" || sst.Address != 0x102 || sst.CPU == nil || *sst.CPU != 0x800102 || sst.Cols != 4 || sst.Data.Bits != 16 || sst.X == nil || sst.X.Source != "ordinal" {
 		t.Fatalf("axis pts %+v", sst)
 	}
 	blk := byID["Block"]

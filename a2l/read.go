@@ -393,10 +393,14 @@ func (r *reader) axisObject(a *axisPts) (*model.Object, bool) {
 	}
 	c := r.comps[a.conv]
 	delta := model.Addr(at["AXIS_PTS_X"])
-	return &model.Object{
+	o := &model.Object{
 		ID: a.name, Shape: "1d", Address: off + delta, CPU: model.AddrOf(model.Addr(a.addr) + delta),
 		Rows: 1, Cols: n, Data: dataOf(mem, r.little), Value: valueOf(c, c.prec, nil, nil),
-	}, true
+	}
+	if n > 1 {
+		o.X = &model.Axis{Source: "ordinal", Value: model.Value{Conversion: model.Conversion{Factor: 1}}}
+	}
+	return o, true
 }
 
 // lower maps an ECU address to a file offset. ME7 OEM images (and DAMOS) use
