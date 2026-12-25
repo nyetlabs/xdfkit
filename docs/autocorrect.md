@@ -5,7 +5,7 @@ Fixing KP files mechanically against the flash image. Implemented in `lint/` (DS
 ## Consumer contract
 
 - `Finding.rule`: stable category code (two-letter prefix + two-digit serial).
-- `Finding.confidence`: `high` / `medium` / `low` / `n/a` — how safe auto-fix is. Default `fix` applies high only. This is the only ordinal level xdfkit defines.
+- `Finding.confidence`: `high` / `medium` / `low` / `n/a` - how safe auto-fix is. Default `fix` applies high only. This is the only ordinal level xdfkit defines.
 - `Finding.id`: `{rule}@0x{addr}:{n}` (points, or byte length for map findings). MP02 adds the second map's start, length, and both indexes so two pairs at one start stay distinct.
 - Hold / print policy for corpus tools stays in the consumer. me7parity holds on `DS01` and `DS03` (`integrations.md`).
 
@@ -39,7 +39,7 @@ Fixing KP files mechanically against the flash image. Implemented in `lint/` (DS
 | DS01 | the same, monotonic only with the opposite signedness | datasource to "EEPROM" and toggle signed | medium |
 | DS02 | plain axis in a delta family (M3/M5) that is not monotonic but, as "EEPROM, subtract", increases from 0 or more | datasource to "EEPROM, subtract" | high |
 | DS03 | ME7 plain axis where only the opposite signedness is monotonic | toggle signed | medium |
-| AX01 | M3/M5 8-bit axis whose previous byte disagrees with the size (plausible count 1–24 or declared data header; bare 0/255 is not a header) | set point count when that size is monotonic; else report only | medium when fixed, else n/a |
+| AX01 | M3/M5 8-bit axis whose previous byte disagrees with the size (plausible count 1-24 or declared data header; bare 0/255 is not a header) | set point count when that size is monotonic; else report only | medium when fixed, else n/a |
 | AX02 | 8-bit axis address not a valid reading, but a count and monotonic axis sit within ±4 bytes | move axis address; only with `--only` or `--min-confidence low` | low |
 | XR01 | all values identical; or no monotonic reading (ME7); or add/subtract that does not increase from 0 as subtract (M3/M5) | none; report only | n/a |
 | MG01 | ME7 only, against me7info-located maps (origin `detected`): address or axis mismatch, or missing located map | `xdfkit merge --update` (`design.md`); not a lint rule | medium; report only |
@@ -49,4 +49,4 @@ Fixing KP files mechanically against the flash image. Implemented in `lint/` (DS
 | RC02 | ME7: curve/map without image axes whose data starts with its own counts then monotonic axes (`cause` `record-start`), unless an axis falls in another map | move start to record values address; only with `--only` or `--min-confidence low` | low |
 
 - Only image-reading integer axes with at least two points are checked; float axes skipped. MP01 checks every map without the image; MP02 compares map data spans (start through rows times cols times cell bytes) and skips a map with no length; abutting spans are not a finding. A same-span pair is not a finding when the map or a defined axis differs in units, factor, offset, or reciprocal, or when the ids match, the body and image-axis addresses and widths match, and the folders differ. RC01 every integer map of 16+ bits; RC02 every integer curve/map without image axes.
-- Family: from the Bosch ident in the image (`…/ME7…` → ME7; `…/M3…` / `…/M5…` → delta). Images without one need `--family`.
+- Family: from the Bosch ident in the image (`.../ME7...` -> ME7; `.../M3...` / `.../M5...` -> delta). Images without one need `--family`.

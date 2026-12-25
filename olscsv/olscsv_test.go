@@ -50,6 +50,33 @@ func TestDetectMagic(t *testing.T) {
 	}
 }
 
+func TestCSVEncoding(t *testing.T) {
+	latin1 := []byte("Name;IdName;FolderName;Type;Columns;Rows;Fieldvalues.StartAddr\nSekund\xe4r;SEC;F;eEinzel;1;1;$1000\n")
+	m, err := Read(latin1, "latin1.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Objects[0].Description != "Sekund\u00e4r" {
+		t.Fatalf("latin1 %q", m.Objects[0].Description)
+	}
+	m.Objects[0].Description = "Luftf\u00fcllung"
+	m.Objects[0].Comment = "\u00b0C"
+	out, err := Write(m, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "Luftf\u00fcllung") || strings.Contains(string(out), string([]byte{0xfc})) {
+		t.Fatalf("utf-8 write %q", out)
+	}
+	got, err := Read(out, "utf8.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Objects[0].Description != "Luftf\u00fcllung" || got.Objects[0].Comment != "\u00b0C" {
+		t.Fatalf("roundtrip %+v", got.Objects[0])
+	}
+}
+
 func TestFmtFloatNegativeZero(t *testing.T) {
 	if got := fmtFloat(0); got != "0" {
 		t.Errorf("fmtFloat(0) = %q", got)

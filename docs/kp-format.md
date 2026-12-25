@@ -47,7 +47,7 @@ Header 859 (MEVD17 sample): `CommentPre` is 16 bytes (12 on 839/855); one extra 
 
 Empty map `ID` is length 0 plus a trailing NUL (`strOLS5ID`); empty `Comment` is length 0 with no NUL.
 
-WinOLS map-list CSV and JSON share the same property names (`{"maps":[...]}`). Local checks: 839 pair confirms `RWin` / `ViewMode` / `Signed`; 855 csvgaps confirms `bDelta`/`bPercent` ↔ `Difference`/`Percent` and `bOriginal` ↔ `Original` (ignore-factor). Original-view `bOriginalValues` appears in CSV/JSON only (KP vs normal differs by cursor alone; not a map-pack field). KP stays `Marked`; CSV `Marker` unmatched.
+WinOLS map-list CSV and JSON share the same property names (`{"maps":[...]}`). Local checks: 839 pair confirms `RWin` / `ViewMode` / `Signed`; 855 csvgaps confirms `bDelta`/`bPercent` <-> `Difference`/`Percent` and `bOriginal` <-> `Original` (ignore-factor). Original-view `bOriginalValues` appears in CSV/JSON only (KP vs normal differs by cursor alone; not a map-pack field). KP stays `Marked`; CSV `Marker` unmatched.
 
 ### Fixtures and defaults
 
@@ -105,7 +105,7 @@ One local entry, name `intern`, method 8. Archived streams match zlib 1.2.x raw 
 
 Order is the `kp.Map` struct. Writers need:
 
-- `Marked` → model `vislevel` 1 when set, else 0
+- `Marked` -> model `vislevel` 1 when set, else 0
 - `Type` (HelpEn Type/Typ), `DataOrg` / `Width`, `Radix` (10/16/2): [Enums](#enums)
 - `ID` (short name), `Name` (long description), optional `Comment` (v2)
 - `Range`: three low/high pairs for 8/16/32-bit raw spans. Without a template, the pair for the map's width is the model's min/max converted to raw; the other pairs stay at defaults. The model omits min/max when the KP pair is that default.
@@ -128,7 +128,7 @@ Both records are stored on every map. WinOLS uses X for 1D, X and Y for 2D, neit
 | `Addr`, `DataOrg`, `Width`, `Radix` | `Width` is element size in bytes |
 | `Backwards` | HelpEn bRueckwaerts / bBackwards: image stays stored order; WinOLS shows high end first |
 | `Reciprocal`, `Precision`, `Signed` | |
-| `Values` | free-editable list: length is 4× point count; points packed in element DataOrg, zero-padded |
+| `Values` | free-editable list: length is 4x point count; points packed in element DataOrg, zero-padded |
 | `DataHeader` | bytes before axis data treated as header (0/1/2/4); model `header` |
 | `SignatureByte` | `-1` means none; model `signature`, omitted for `-1` |
 
@@ -141,14 +141,14 @@ On 292/329, `Values` is empty except on free-editable axes. Free editable (datas
 | Type (Typ) | 2 single, 3 1D, 4 2D, 5 2D inverse |
 | DataOrg | 1 8-bit, 2 16-bit HiLo, 3 16-bit LoHi, 4 32-bit HiLo, 5 32-bit LoHi, 6 float HiLo, 7 float LoHi |
 | DataSrc | 0 ordinal, 1 EEPROM, 2 EEPROM add, 3 EEPROM subtract, 4 free editable, 5 EEPROM backwards |
-| Radix | 10, 16, 2 (omitted → 10; radix 0 crashes WinOLS) |
+| Radix | 10, 16, 2 (omitted -> 10; radix 0 crashes WinOLS) |
 
 ## EEPROM storage
 
 Displayed point i, after conversion:
 
-- **add** (datasource 2): `raw[0] + … + raw[i]` (no wrap)
-- **subtract** (datasource 3): `2^bits - (raw[i] + … + raw[n-1])` (no wrap); last raw is the gap to the top of the range
+- **add** (datasource 2): `raw[0] + ... + raw[i]` (no wrap)
+- **subtract** (datasource 3): `2^bits - (raw[i] + ... + raw[n-1])` (no wrap); last raw is the gap to the top of the range
 - **backwards** (datasource 5): `raw[n - 1 - i]`
 
 The model keeps `axis.stored` as `absolute`, `add`, `subtract`, or `backwards`. Mislabelled packs are fixed by DS01/DS02 (`autocorrect.md`). XDF live helpers for add/subtract: `stamp-and-metadata.md`.

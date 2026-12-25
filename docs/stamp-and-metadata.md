@@ -1,6 +1,6 @@
 # Edit stamp and XDF metadata file
 
-Every JSON and XDF output carries a stamp that tells whether its data was hand edited since xdfkit wrote it. XDF output comes with a metadata file holding what XDF can't represent. JSON is written in xdfkit canonical form `C(doc)`. Default output names replace the input's extension (`foo.kp` → `foo.xdf`, `foo.json`). The XDF metadata file is `foo.meta.json` next to `foo.xdf`.
+Every JSON and XDF output carries a stamp that tells whether its data was hand edited since xdfkit wrote it. XDF output comes with a metadata file holding what XDF can't represent. JSON is written in xdfkit canonical form `C(doc)`. Default output names replace the input's extension (`foo.kp` -> `foo.xdf`, `foo.json`). The XDF metadata file is `foo.meta.json` next to `foo.xdf`.
 
 ## Canonical text
 
@@ -85,12 +85,12 @@ Implemented in `xdf/meta.go` (`xdf.Meta`, `xdf.Read`).
 
 ### XDF view
 
-- Title → id; description → description; `CATEGORYMEM` → categories.
-- Cells from `EMBEDDEDDATA`; equation → factor/offset (linear in X, or factor/X + offset; else X with a warning).
-- `decimalpl` (default `DEFAULTS sigdigits`) → precision; output type 3 → base 16, else 10. A model base of 2 is written as output type 3. The metadata file keeps 2, which JSON and KP write as binary.
+- Title -> id; description -> description; `CATEGORYMEM` -> categories.
+- Cells from `EMBEDDEDDATA`; equation -> factor/offset (linear in X, or factor/X + offset; else X with a warning).
+- `decimalpl` (default `DEFAULTS sigdigits`) -> precision; output type 3 -> base 16, else 10. A model base of 2 is written as output type 3. The metadata file keeps 2, which JSON and KP write as binary.
 - Missing `mmedtypeflags` on a wider cell: endian from `DEFAULTS lsbfirst`, else little-endian.
-- Missing `mmedaddress` → address 0. `min`/`max` kept only when they differ from the writer's invented range.
-- Image axes: location present; label axes: ordinal (dropped at ≤1 label). Non-UTF-8 input read as Windows-1252.
+- Missing `mmedaddress` -> address 0. `min`/`max` kept only when they differ from the writer's invented range.
+- Image axes: location present; label axes: ordinal (dropped at <=1 label). Non-UTF-8 input read as Windows-1252.
 - One `XDFCHECKSUM`: `pluginmoduleid` becomes `checksum.module` (braced lowercase GUID), `title` becomes `checksum.slot`, and `calculationmethod` becomes `checksum.index`. A module that is not a GUID, or a method that is not hex, warns and that element is unused. Further checksums warn. `checksum` sits outside `objects`, so it rides the `model` patch (`model.md`).
 
 ### Categories and alternates

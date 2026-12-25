@@ -1,5 +1,5 @@
 // Package olscsv reads and writes WinOLS map-list CSV (semicolon-separated,
-// CRLF, Latin-1 as needed). See docs/design.md.
+// CRLF, UTF-8). Read accepts UTF-8 or Latin-1. See docs/design.md.
 package olscsv
 
 import (
@@ -10,8 +10,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
-	"golang.org/x/text/encoding/charmap"
+	"unicode/utf8"
 
 	"go.nyet.org/xdfkit/model"
 )
@@ -39,10 +38,7 @@ var scanHeader = []string{"Value min", "Value max", "Value min*1", "Value max*1"
 
 // Read parses a WinOLS CSV into a model. name is stored in provenance.
 func Read(data []byte, name string) (*model.Model, error) {
-	text, err := decodeLatin1(data)
-	if err != nil {
-		return nil, err
-	}
+	text := decodeText(data)
 	r := csv.NewReader(strings.NewReader(text))
 	r.Comma = ';'
 	r.LazyQuotes = true
@@ -88,7 +84,7 @@ func Read(data []byte, name string) (*model.Model, error) {
 	return m, m.Check()
 }
 
-// Write emits m as WinOLS map-list CSV (CRLF, semicolon, Latin-1). When image
+// Write emits m as WinOLS map-list CSV (CRLF, semicolon, UTF-8). When image
 // is non-nil, appends Value min/max and Value min*1/max*1 from a cell scan.
 // ValueRangeMin/Max stay blank (definition limits, not the scan).
 func Write(m *model.Model, image []byte) ([]byte, error) {
@@ -124,24 +120,19 @@ func Write(m *model.Model, image []byte) ([]byte, error) {
 	if err := w.Error(); err != nil {
 		return nil, err
 	}
-	out, err := charmap.ISO8859_1.NewEncoder().Bytes(buf.Bytes())
-	if err != nil {
-		// Keep UTF-8 when Latin-1 cannot represent a rune.
-		return buf.Bytes(), nil
-	}
-	return out, nil
+	return buf.Bytes(), nil
 }
 
-func decodeLatin1(data []byte) (string, error) {
-	if bytes.HasPrefix(data, []byte{0xef, 0xbb, 0xbf}) {
-		data = data[3:]
+func decodeText(data []byte) string {
+	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
+	if utf8.Valid(data) {
+		return string(data)
 	}
-	// Prefer Latin-1; valid UTF-8 with only ASCII stays identical.
-	b, err := charmap.ISO8859_1.NewDecoder().Bytes(data)
-	if err != nil {
-		return string(data), nil
+	r := make([]rune, len(data))
+	for i, c := range data {
+		r[i] = rune(c)
 	}
-	return string(b), nil
+	return string(r)
 }
 
 func indexHeader(h []string) map[string]int {

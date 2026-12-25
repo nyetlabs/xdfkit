@@ -75,14 +75,14 @@ Names and limits for the rows above:
 - Display base. KP `Radix`. XDF decimal/hex only. Model `view.radix`.
 - Min / max. KP `range` per width (`kp-format.md`). A2L limits / `EXTENDED_LIMITS`. DAMOS `/SPW`/`/SPX`/`/SPY`. Model `min`/`max` (`model.md`).
 - Difference / percent / original. KP `Difference` / `Percent` / `Original` (HelpEn `bDelta` / `bPercent` / `bOriginal`). Model `view.difference` / `view.percent` / `view.original`.
-- Per-map doubles. KP view state (`viewScale`, …); not in the model — template or defaults on KP output.
+- Per-map doubles. KP view state (`viewScale`, ...); not in the model - template or defaults on KP output.
 - Read from image. KP EEPROM datasource. A2L `STD_AXIS` / `COM_AXIS`. XDF `EMBEDDEDDATA`. Model source `image`.
 - Fixed values. KP ordinal or free editable (`kp-format.md`). A2L `FIX_AXIS_*`. XDF `LABEL`s. Model source `editable` with `values`.
-- Shared axis object. KP/model repeat the address. A2L `COM_AXIS` → `AXIS_PTS`. DAMOS type 7/8 copies a type-6 table (`model.md`). XDF `embedinfo type="3"`.
+- Shared axis object. KP/model repeat the address. A2L `COM_AXIS` -> `AXIS_PTS`. DAMOS type 7/8 copies a type-6 table (`model.md`). XDF `embedinfo type="3"`.
 - Point count from image. A2L `NO_AXIS_PTS`. Model `header` is a byte count; point count not read.
 - Stored as differences. KP add/subtract/backwards formulas (`kp-format.md`); XDF live helpers (`stamp-and-metadata.md`). Model `absolute` / `add` / `subtract` / `backwards`. A2L `DEPOSIT DIFFERENCE`.
 - Rescale / curve. A2L `RES_AXIS` / `CURVE_AXIS`. XDF "Normalized" via `XDFFUNCTION` (relation to `CURVE_AXIS` unconfirmed).
-- Map mark / visibility. KP `Marked` ↔ model `vislevel` 1; unmarked 0 → XDF level 2 (`model.md`). `IDState` on 292/329 is a different unconfirmed field. Metadata carries `vislevel` when model differs from the XDF view.
+- Map mark / visibility. KP `Marked` <-> model `vislevel` 1; unmarked 0 -> XDF level 2 (`model.md`). `IDState` on 292/329 is a different unconfirmed field. Metadata carries `vislevel` when model differs from the XDF view.
 - Patches. XDF `XDFPATCH`. Measurements. A2L `MEASUREMENT`.
 
 ## Totals

@@ -14,8 +14,8 @@ Converts map definitions between WinOLS KP, WinOLS CSV, A2L, DAMOS, TunerPro XDF
     - Linked image axes get `embedinfo type="3"` when a matching curve exists.
     - Add/subtract axes are live helpers by default; backwards is static labels; `--static-axes` forces labels (`stamp-and-metadata.md`, Live helpers; formulas in `kp-format.md`).
     - Optional `checksum` is one `XDFCHECKSUM` after the tables and live helpers (`model.md`).
-  - CSV: WinOLS map-list export via `olscsv/` (`xdfkit -f csv`). Semicolon, CRLF, Latin-1 as needed. Detected when the first line starts with `Name;IdName;FolderName`.
-    - Lossy: UI-only columns (ViewMode, RWin, SkipBytes, …) are omitted or defaulted on write. Folders become model categories.
+  - CSV: WinOLS map-list export via `olscsv/` (`xdfkit -f csv`). Semicolon, CRLF, UTF-8. Read accepts UTF-8 or Latin-1. Detected when the first line starts with `Name;IdName;FolderName`.
+    - Lossy: UI-only columns (ViewMode, RWin, SkipBytes, ...) are omitted or defaulted on write. Folders become model categories.
     - With `-i`, appends scanned cell extremes (`Value min` / `Value max` / `Value min*1` / `Value max*1`). Does not fill `ValueRangeMin`/`Max`. A read ignores those trailing columns.
     - WinOLS also exports the same columns as JSON (`{"maps":[...]}`). That export is a field oracle alongside CSV (`kp-format.md`).
     - Negative zero is written as `0`.
@@ -55,7 +55,7 @@ xdfkit merge [--smart] [--update] [--overwrite] [-n]
 - `--update` copies locator fields (address, shape, rows, cols, cell bits/signed, image-axis source/address/bits). It leaves conversion, precision, units, view, min/max, endian, float, and axis stored/signed.
 - `--update` reports `default` where incoming differs. Empty units do not clear the base. Differing non-empty units are `units`. Factor 1 is not written. Existing maps keep categories. `--overwrite` replaces the whole object except the base key and id.
 - `--description` / `--comment` override the mode default and do not copy layout. Default without `--update`/`--overwrite`: `keep`. `--update` fills empty description and appends new comment lines. `--overwrite` replaces both when incoming text is non-empty.
-- `--smart`: fold by span before the name pass. Same display with different categories → one object (union). Different display at the same raw layout → alternate (`model.md`).
+- `--smart`: fold by span before the name pass. Same display with different categories -> one object (union). Different display at the same raw layout -> alternate (`model.md`).
 - New names appended; generator defaults on new maps reported `default`. Base names missing from incoming: `missing`. Report actions: `added`, `kept`, `corrected`, `description`, `comment`, `units`, `default`, `missing`, `ambiguous`, `overlap`, `categories`, `alternate`, `overwritten`, `skipped`.
 - XDF output: one table per category and per alternate (`stamp-and-metadata.md`). KP output: first category only.
 
@@ -98,10 +98,10 @@ flowchart LR
 
 ## Verification
 
-- KP → XDF: parseable ASCII XDF per object (`go test ./xdf`); XDF + metadata round-trips.
-- KP → JSON → KP: 113/116 matches aside from cleaned display text (`model.md`); identical inflated block for 292/329 (stage 1).
-- JSON ↔ model ↔ JSON identical; JSON ↔ YAML ↔ JSON identical.
-- XDF + metadata → JSON equals source JSON (`go test ./xdf ./api`); edited XDF warns and reconciles.
-- Stamps: both digests clean; value change → `edited`; number respelling → `mixed`.
+- KP -> XDF: parseable ASCII XDF per object (`go test ./xdf`); XDF + metadata round-trips.
+- KP -> JSON -> KP: 113/116 matches aside from cleaned display text (`model.md`); identical inflated block for 292/329 (stage 1).
+- JSON <-> model <-> JSON identical; JSON <-> YAML <-> JSON identical.
+- XDF + metadata -> JSON equals source JSON (`go test ./xdf ./api`); edited XDF warns and reconciles.
+- Stamps: both digests clean; value change -> `edited`; number respelling -> `mixed`.
 - Feature sweeps: JSON differs only in the changed field.
 - WinOLS 2.24 / TunerPro: checked by hand. A2L against ASAM and known files. A2L and DAMOS refs in the corpus (`docs/corpus.md`) against the matching origin definition on ids and addresses. DAMOS also against the committed `testdata/damos/` fixtures and the KP/XDF round-trip.

@@ -50,10 +50,7 @@ func oracleCSVKP(t *testing.T, csvPath, kpPath string, minJoin int, must []strin
 	if err != nil {
 		t.Skip(err)
 	}
-	text, err := decodeLatin1(cb)
-	if err != nil {
-		t.Fatal(err)
-	}
+	text := decodeText(cb)
 	r := csv.NewReader(strings.NewReader(text))
 	r.Comma = ';'
 	r.LazyQuotes = true
