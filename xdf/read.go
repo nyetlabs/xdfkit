@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,6 +29,12 @@ type rdoc struct {
 			SigDigits *int `xml:"sigdigits,attr"`
 			LSBFirst  *int `xml:"lsbfirst,attr"`
 		} `xml:"DEFAULTS"`
+		BaseOffset string `xml:"baseoffset"`
+		BaseElem   struct {
+			Offset   string `xml:"offset,attr"`
+			Subtract string `xml:"subtract,attr"`
+			Number   string `xml:"number,attr"`
+		} `xml:"BASEOFFSET"`
 		Categories []category `xml:"CATEGORY"`
 	} `xml:"XDFHEADER"`
 	Objects []robject `xml:",any"`
@@ -57,6 +64,7 @@ type raxis struct {
 	Max        string   `xml:"max"`
 	OutputType string   `xml:"outputtype"`
 	Math       equation `xml:"MATH"`
+	Labels     []label  `xml:"LABEL"`
 }
 
 // stampPrefix starts the stamp line in the header description, which the
@@ -77,7 +85,7 @@ const foldPrefix = "xdfkit-fold:"
 // view is the XDF view: the model read from the XDF elements alone, objects
 // in uniqueid order (numeric; others after them, in file order), with the
 // uniqueid of each object. folds maps an extra table's uniqueid to its
-// primary uniqueid. Label values are not read: the model has no field for them.
+// primary uniqueid.
 func view(b []byte) (m *model.Model, uids, warnings []string, folds map[string]string, err error) {
 	if !utf8.Valid(b) {
 		b = fromCP1252(b)
@@ -89,6 +97,10 @@ func view(b []byte) (m *model.Model, uids, warnings []string, folds map[string]s
 		return nil, nil, nil, nil, err
 	}
 	h := &d.Header
+	base, warn := parseBase(h.BaseOffset, h.BaseElem.Offset, h.BaseElem.Subtract, h.BaseElem.Number)
+	if warn != "" {
+		warnings = append(warnings, warn)
+	}
 	m = &model.Model{Schema: model.SchemaID, Objects: []*model.Object{}}
 	var desc []string
 	for _, l := range strings.Split(trim(h.Description), "\n") {
@@ -152,7 +164,7 @@ func view(b []byte) (m *model.Model, uids, warnings []string, folds map[string]s
 		if strings.HasPrefix(strings.TrimSpace(r.Description), livePrefix) {
 			continue
 		}
-		o, ws, err := r.object(prec, cats, defaultLE)
+		o, ws, err := r.object(prec, cats, defaultLE, base)
 		name := fmt.Sprintf("%s %s %q", r.XMLName.Local, r.UniqueID, trim(r.Title))
 		for _, w := range ws {
 			warnings = append(warnings, name+": "+w)
@@ -201,7 +213,7 @@ func foldOf(desc string) (primary, rest string, ok bool) {
 }
 
 // object converts an XDFTABLE or XDFCONSTANT; cats holds the category ids.
-func (r *robject) object(prec int, cats map[int]bool, defaultLE bool) (*model.Object, []string, error) {
+func (r *robject) object(prec int, cats map[int]bool, defaultLE bool, base int64) (*model.Object, []string, error) {
 	o := &model.Object{ID: trim(r.Title), Description: trim(r.Description)}
 	var warnings []string
 	if s := strings.TrimSpace(r.VisLevel); s != "" {
@@ -241,7 +253,11 @@ func (r *robject) object(prec int, cats map[int]bool, defaultLE bool) (*model.Ob
 	if err != nil || addr > 0xFFFFFFFF {
 		return nil, nil, fmt.Errorf("cell address %q", z.Data.Address)
 	}
-	o.Address, o.Data = model.Addr(addr), z.Data.data(defaultLE)
+	fa, clamp := fileAddr(addr, base)
+	if clamp != "" {
+		warnings = append(warnings, clamp)
+	}
+	o.Address, o.Data = fa, z.Data.data(defaultLE)
 	o.Value, o.View, err = z.value(prec)
 	if err != nil {
 		warnings = append(warnings, err.Error())
@@ -252,7 +268,7 @@ func (r *robject) object(prec int, cats map[int]bool, defaultLE bool) (*model.Ob
 			id string
 			x  **model.Axis
 		}{{"x", &o.X}, {"y", &o.Y}} {
-			if *a.x, err = r.axis(a.id, prec, defaultLE); err != nil {
+			if *a.x, err = r.axis(a.id, prec, defaultLE, base); err != nil {
 				warnings = append(warnings, fmt.Sprintf("axis %s: %v", a.id, err))
 			}
 		}
@@ -260,9 +276,9 @@ func (r *robject) object(prec int, cats map[int]bool, defaultLE bool) (*model.Ob
 	return o, warnings, nil
 }
 
-// axis converts a table's x or y axis: ordinal for labels (nil for one label
-// or none), else an image axis.
-func (r *robject) axis(id string, prec int, defaultLE bool) (*model.Axis, error) {
+// axis converts a table's x or y axis: an image axis, else a static label
+// list as an editable axis (nil for one label or none).
+func (r *robject) axis(id string, prec int, defaultLE bool, base int64) (*model.Axis, error) {
 	i := slices.IndexFunc(r.Axes, func(a raxis) bool { return a.ID == id })
 	if i < 0 {
 		return nil, nil
@@ -274,15 +290,146 @@ func (r *robject) axis(id string, prec int, defaultLE bool) (*model.Axis, error)
 		if a.IndexCount <= 1 {
 			return nil, err
 		}
+		// Numeric labels are editable values, except 1..N / 0..N-1 (KP ordinal).
+		if vals, text, ok := labelValues(a.Labels, a.IndexCount); ok && !ordinalLabels(vals) {
+			d := a.Data.data(defaultLE)
+			d.Bits = 16 // 16-bit so any numeric label fits after scaling
+			d.Signed = slices.ContainsFunc(vals, func(v float64) bool { return v < 0 })
+			x.Source, x.Data, x.Values = "editable", &d, vals
+			x.Value.Conversion = model.Conversion{Factor: axisScale(vals, text, d.Signed)}
+		}
 		return x, err
 	}
 	addr, aerr := parseHex(a.Data.Address)
 	if aerr != nil || addr > 0xFFFFFFFF {
 		return nil, fmt.Errorf("address %q", a.Data.Address)
 	}
-	ad, d := model.Addr(addr), a.Data.data(defaultLE)
+	ad, clamp := fileAddr(addr, base)
+	d := a.Data.data(defaultLE)
 	x.Source, x.Stored, x.Address, x.Data = "image", "absolute", &ad, &d
+	if clamp != "" {
+		err = errors.Join(err, errors.New(clamp))
+	}
 	return x, err
+}
+
+// parseBase reads BASEOFFSET: element text, or offset/number with optional
+// subtract. Decimal and 0x hex are accepted. A bad value warns and yields 0.
+func parseBase(elem, offset, subtract, number string) (int64, string) {
+	s := strings.TrimSpace(elem)
+	if s == "" {
+		s = strings.TrimSpace(offset)
+		if s == "" {
+			s = strings.TrimSpace(number)
+		}
+	}
+	if s == "" {
+		return 0, ""
+	}
+	v, err := strconv.ParseInt(s, 0, 64)
+	if err != nil {
+		return 0, fmt.Sprintf("baseoffset %q ignored", s)
+	}
+	if strings.TrimSpace(elem) == "" && strings.TrimSpace(subtract) == "1" {
+		v = -v
+	}
+	return v, ""
+}
+
+// fileAddr adds BASEOFFSET to an XDF address. A negative result clamps to 0.
+func fileAddr(addr uint64, base int64) (model.Addr, string) {
+	n := int64(addr) + base
+	if n < 0 {
+		return 0, fmt.Sprintf("address 0x%X + baseoffset %d clamped to 0", addr, base)
+	}
+	return model.Addr(n), ""
+}
+
+// labelValues returns an axis' static label list when there is one per point
+// and every label is a number. Indices that permute 0..n-1 reorder the list;
+// missing indices keep document order; a duplicate or out-of-range index fails.
+func labelValues(labels []label, n int) ([]float64, []string, bool) {
+	if n < 2 || len(labels) != n {
+		return nil, nil, false
+	}
+	ordered := labels
+	seen := make([]bool, n)
+	perm, missing := true, true
+	for _, l := range labels {
+		if l.Index != 0 {
+			missing = false
+		}
+		if l.Index < 0 || l.Index >= n || seen[l.Index] {
+			perm = false
+			continue
+		}
+		seen[l.Index] = true
+	}
+	switch {
+	case perm:
+		ordered = slices.Clone(labels)
+		slices.SortFunc(ordered, func(a, b label) int { return cmp.Compare(a.Index, b.Index) })
+	case !missing:
+		return nil, nil, false
+	}
+	vals := make([]float64, n)
+	text := make([]string, n)
+	for i, l := range ordered {
+		s := strings.TrimSpace(l.Value)
+		f, err := strconv.ParseFloat(s, 64)
+		if s == "" || err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil, nil, false
+		}
+		vals[i], text[i] = f, s
+	}
+	return vals, text, true
+}
+
+// ordinalLabels reports whether the labels are exactly 1..n or 0..n-1: kp's
+// ordinal axis shows those by itself, so they are not axis data.
+func ordinalLabels(vals []float64) bool {
+	one, zero := true, true
+	for i, v := range vals {
+		if v != float64(i+1) {
+			one = false
+		}
+		if v != float64(i) {
+			zero = false
+		}
+	}
+	return one || zero
+}
+
+// axisScale picks the conversion factor that lets a 16-bit editable axis hold
+// the label values: a decimal place per power of ten below 1 (44.12 -> 0.01),
+// and one per power above the 16-bit limit (1250000 -> 100).
+func axisScale(vals []float64, text []string, signed bool) float64 {
+	limit := 65535.0
+	if signed {
+		limit = 32767
+	}
+	maxv, dec := 0.0, 0
+	for i, v := range vals {
+		if a := math.Abs(v); a > maxv {
+			maxv = a
+		}
+		if j := strings.IndexByte(text[i], '.'); j >= 0 {
+			if d := len(text[i]) - j - 1; d > dec {
+				dec = d
+			}
+		}
+	}
+	if dec > 6 {
+		dec = 6
+	}
+	k := 0
+	if dec > 0 {
+		k = -dec
+	}
+	for k < 18 && maxv/math.Pow(10, float64(k)) > limit {
+		k++
+	}
+	return math.Pow(10, float64(k))
 }
 
 // value reads the units, decimal places (default prec), output type (3 is

@@ -54,7 +54,7 @@ Names and limits for the rows above:
 - Comment. Header 292/329 `comment`. A2L `ANNOTATION`. XDF only by appending to `description`.
 - Categories. KP: one folder per map. A2L: `FUNCTION` / `GROUP`, nested, many-to-many. DAMOS: function assignment. XDF: one path of up to 3 levels (`CATEGORYMEM`), not many-to-many. Model: flat, several per object.
 - Project / ECU metadata. KP: name and version. A2L: `PROJECT` / `HEADER` / `MODULE` / `MOD_PAR`. XDF: title, description, author. Model: name and version.
-- File offset. Model `address` is a file offset. A2L/DAMOS lower the ECU address into `address` and keep it as optional `cpu`. WinOLS CSV/JSON may supply `StartAddr.Cpu` / `DataAddr.Cpu`. XDF uses file offsets (`baseoffset` on the region). Segment lists remain target.
+- File offset. Model `address` is a file offset. A2L/DAMOS lower the ECU address into `address` and keep it as optional `cpu`. WinOLS CSV/JSON may supply `StartAddr.Cpu` / `DataAddr.Cpu`. XDF addresses are in the region address space; the reader adds header `BASEOFFSET` to get the file offset. Segment lists remain target.
 - Memory segments. A2L `MEMORY_SEGMENT`. XDF `REGION` is a size only.
 - Checksum definition. KP: separate WinOLS modules. A2L: vendor `IF_DATA`. XDF `XDFCHECKSUM`: model `checksum` (`module`, `slot`, `index`; `model.md`).
 - Search signature. KP per map and axis; not in the model (axis `signature` is a different marker byte). Target keeps it.
