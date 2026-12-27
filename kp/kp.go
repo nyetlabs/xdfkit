@@ -202,6 +202,7 @@ func (f *File) hook(c *codec, field string) {
 	case "FixedHeader":
 		c.layout = f.Layout()
 		c.headerID = f.HeaderID
+		c.headerLen = f.HeaderLen
 		c.hybrid = v2Hybrid(f.HeaderID, f.HeaderLen)
 		c.sizes = ols5SizesFor(f.HeaderID)
 		end := 0x60

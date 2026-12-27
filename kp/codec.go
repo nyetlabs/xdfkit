@@ -36,13 +36,14 @@ import (
 //
 // A struct implementing checker has check called after its fields are coded.
 type codec struct {
-	b        []byte
-	pos      int
-	enc      bool
-	layout   Layout
-	headerID int32     // decimal header id
-	hybrid   bool      // V2 hybrid (HeaderLen 0): V1-sized header and V1 map records
-	sizes    ols5Sizes // OLS5 trailer / MarkedExtra lengths from ols5SizesFor
+	b         []byte
+	pos       int
+	enc       bool
+	layout    Layout
+	headerID  int32     // decimal header id
+	headerLen int32     // file length at 0x14; 0 on 1xx and V2 hybrids
+	hybrid    bool      // V2 hybrid (HeaderLen 0): V1-sized header and V1 map records
+	sizes     ols5Sizes // OLS5 trailer / MarkedExtra lengths from ols5SizesFor
 
 	// Offset lookup: path is the JSON path of the field being coded, tracked
 	// only while want is set; found collects the offsets of wanted paths.
@@ -67,7 +68,7 @@ type checker interface{ check(c *codec) }
 
 // sub returns a codec for another buffer that shares c's layout and offset lookup.
 func (c *codec) sub(b []byte) *codec {
-	return &codec{b: b, enc: c.enc, layout: c.layout, headerID: c.headerID, hybrid: c.hybrid, sizes: c.sizes, want: c.want, path: c.path, found: c.found, block: true}
+	return &codec{b: b, enc: c.enc, layout: c.layout, headerID: c.headerID, headerLen: c.headerLen, hybrid: c.hybrid, sizes: c.sizes, want: c.want, path: c.path, found: c.found, block: true}
 }
 
 // Layout bits for field.layouts. Tag "v2" sets maskV2|maskOLS5; "v2only" is maskV2.
@@ -335,6 +336,8 @@ type ParseError struct {
 	Pos        int
 	Path       string // JSON-ish field path (e.g. project.maps[3])
 	InMapBlock bool   // Pos is in the inflated intern buffer, not the file
+	HeaderID   int32  // decimal header id, once read
+	HeaderLen  int32  // value at 0x14, once read
 	Msg        string
 	ContextOff int    // file/intern offset of Context[0]
 	Context    []byte // bytes around Pos for diagnostics
@@ -344,6 +347,9 @@ func (e *ParseError) Error() string {
 	where := fmt.Sprintf("@0x%x", e.Pos)
 	if e.InMapBlock {
 		where += " (intern)"
+	}
+	if e.HeaderID != 0 {
+		where += fmt.Sprintf(" header %d headerLen %d", e.HeaderID, e.HeaderLen)
 	}
 	if e.Path != "" {
 		return fmt.Sprintf("%s %s: %s", where, e.Path, e.Msg)
@@ -361,14 +367,19 @@ func (c *codec) fail(format string, a ...any) {
 	if end > len(c.b) {
 		end = len(c.b)
 	}
-	panic(&ParseError{
+	pe := &ParseError{
 		Pos:        c.pos,
 		Path:       c.path,
 		InMapBlock: c.block,
 		Msg:        fmt.Sprintf(format, a...),
 		ContextOff: start,
 		Context:    append([]byte(nil), c.b[start:end]...),
-	})
+	}
+	if c.layout != 0 {
+		pe.HeaderID = c.headerID
+		pe.HeaderLen = c.headerLen
+	}
+	panic(pe)
 }
 
 // catch turns a codec panic into *err.

@@ -95,6 +95,8 @@ Parse and Encode fail when:
 - a map fails layout sanity: width not in 1..8, cols/rows outside 0..4096, precision outside -1..16, factor NaN/Inf or abs > 1e9, or a zero-dim stub with `end != start`
 - maps disagree on `ImageSize`
 
+A parse error on a known header names the id and 0x14 value (`@0xb6 header 383 headerLen 18090 headerBody: ...`). An unknown id fails as `unknown kp header N`.
+
 Stale map `End` (not equal to start + byte length) is not a decode failure; that is lint MP01.
 
 ## Zip on 292+
