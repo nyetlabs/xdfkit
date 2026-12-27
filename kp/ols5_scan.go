@@ -193,7 +193,7 @@ func ols5AfterYAt(b []byte, i int) bool {
 	}
 	sc := i32At(b, i+6)
 	sr := i32At(b, i+10)
-	if sc < 0 || sc > 512 || sr < 0 || sr > 512 {
+	if sc < 0 || sc > maxMapDim || sr < 0 || sr > maxMapDim {
 		return false
 	}
 	t := i + viewFields

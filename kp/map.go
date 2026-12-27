@@ -59,15 +59,20 @@ type Map struct {
 	Term2          Hex         `json:"term2" kp:"len=3"` // first two bytes are always 1
 }
 
+// maxMapDim is the cols/rows sanity cap (framing-skew detector). Real curves
+// go past 512 (KLAF 513); 4096 still rejects a skewed int32.
+const maxMapDim = 4096
+
 func (m *Map) check(c *codec) {
 	if len(m.Term2) < 2 || m.Term2[0] != 1 || m.Term2[1] != 1 {
 		c.pos -= len(m.Term2)
 		c.fail("unexpected term2 %v", m.Term2)
 	}
-	if !c.enc {
-		if err := m.mapLayoutOK(); err != "" {
-			c.fail("%s", err)
+	if err := m.mapLayoutOK(); err != "" {
+		if m.ID != "" {
+			err = m.ID + ": " + err
 		}
+		c.fail("%s", err)
 	}
 	twoD := m.Type == OrgTwoD || m.Type == OrgTwoDInv
 	m.X.Defined = twoD || m.Type == OrgOneD
@@ -81,7 +86,7 @@ func (m *Map) mapLayoutOK() string {
 	if m.Width < 1 || m.Width > 8 {
 		return "map width out of range"
 	}
-	if m.Cols < 0 || m.Cols > 512 || m.Rows < 0 || m.Rows > 512 {
+	if m.Cols < 0 || m.Cols > maxMapDim || m.Rows < 0 || m.Rows > maxMapDim {
 		return "map cols/rows out of range"
 	}
 	if m.Precision < -1 || m.Precision > 16 {
