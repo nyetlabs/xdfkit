@@ -127,10 +127,13 @@ Both records are stored on every map. WinOLS uses X for 1D, X and Y for 2D, neit
 | `DataSource` | HelpEn DataSrc; [Enums](#enums). Address matters for image sources |
 | `Addr`, `DataOrg`, `Width`, `Radix` | `Width` is element size in bytes |
 | `Backwards` | HelpEn bRueckwaerts / bBackwards: image stays stored order; WinOLS shows high end first |
-| `Reciprocal`, `Precision`, `Signed` | |
+| `Reciprocal` | HelpEn bKehrwert / bReciprocal |
+| `Precision`, `Signed` | |
 | `Values` | free-editable list: length is 4x point count; points packed in element DataOrg, zero-padded |
 | `DataHeader` | bytes before axis data treated as header (0/1/2/4); model `header` |
 | `SignatureByte` | `-1` means none; model `signature`, omitted for `-1` |
+
+On 292/329, `Backwards` and `Reciprocal` are bytes 0 and 1 of a 4-byte flag word (`00 01 00 00` when Reciprocal is ticked). The high two bytes are `FlagPad`. The byte after the 9-byte `BackwardsPad` is `ReciprocalPad` (0). On 1xx, `Reciprocal` follows `Backwards`. On 245 it follows the 1-byte hybrid pad. On 5xx and 8xx it is the byte after the 9-byte pad (unconfirmed).
 
 On 292/329, `Values` is empty except on free-editable axes. Free editable (datasource 4) clears the axis address and sets factor to 1.
 
