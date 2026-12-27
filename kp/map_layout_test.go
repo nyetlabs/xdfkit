@@ -13,9 +13,10 @@ func TestMapLayoutOK(t *testing.T) {
 		wantErr bool
 	}{
 		{"ok", nil, false},
+		{"wide", func(m *Map) { m.Cols = 513 }, false},
 		{"stub", func(m *Map) { m.Width, m.Cols, m.Precision, m.End, m.Value.Factor = 1, 0, 0, m.Start, 1 }, false},
 		{"width", func(m *Map) { m.Width = 0 }, true},
-		{"cols", func(m *Map) { m.Cols = 2048 }, true},
+		{"cols", func(m *Map) { m.Cols = maxMapDim + 1 }, true},
 		{"precision", func(m *Map) { m.Precision = -256 }, true},
 		{"stub-span", func(m *Map) { m.Cols, m.End = 0, m.Start+1 }, true},
 		{"factor", func(m *Map) { m.Value.Factor = math.Inf(1) }, true},

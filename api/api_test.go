@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -320,6 +321,70 @@ func TestLintRules(t *testing.T) {
 	}
 	if len(got.Findings) != want {
 		t.Errorf("RC01 findings %d, want %d", len(got.Findings), want)
+	}
+}
+
+func curveJSON(id string, cols int) []byte {
+	return []byte(fmt.Sprintf(`{"schema":"xdfkit-model/1","objects":[{"id":%q,"shape":"1d","address":"0x100","rows":1,"cols":%d,"data":{"bits":16,"endian":"little"},"value":{"conversion":{"factor":1}},"x":{"source":"ordinal","value":{"conversion":{"factor":1}}}}]}`, id, cols))
+}
+
+// TestWideCurveRoundTrip: a 513-col curve writes a KP that Parse accepts, and
+// the same object survives XDF plus metadata back to KP.
+func TestWideCurveRoundTrip(t *testing.T) {
+	js := curveJSON("KLAF", 513)
+	kb, _, err := Convert(js, ConvertRequest{To: KP})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kp.Parse(kb); err != nil {
+		t.Fatal(err)
+	}
+	back, _, err := Convert(kb, ConvertRequest{To: JSON})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m model.Model
+	if err := json.Unmarshal(back, &m); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Objects) != 1 || m.Objects[0].Cols != 513 || m.Objects[0].Rows != 1 {
+		t.Fatalf("kp json: %+v", m.Objects)
+	}
+	x, resp, err := Convert(js, ConvertRequest{To: XDF})
+	if err != nil || resp.Meta == nil {
+		t.Fatalf("xdf: %v %+v", err, resp)
+	}
+	kb, _, err = Convert(x, ConvertRequest{To: KP, Meta: resp.Meta})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kp.Parse(kb); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestKPRejectsOversizeMap(t *testing.T) {
+	_, _, err := Convert(curveJSON("WIDE", 4097), ConvertRequest{To: KP})
+	if err == nil || !strings.Contains(err.Error(), "WIDE") || !strings.Contains(err.Error(), "cols/rows") {
+		t.Fatalf("oversize: %v", err)
+	}
+}
+
+func TestA2LWideCurveKP(t *testing.T) {
+	c := corpus.Open(t)
+	in, err := os.ReadFile(filepath.Join(c.Dir, "refs", "07K906032BQ-1864.a2l"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kb, _, err := Convert(in, ConvertRequest{To: KP})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kp.Parse(kb); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Convert(kb, ConvertRequest{To: JSON}); err != nil {
+		t.Fatal(err)
 	}
 }
 

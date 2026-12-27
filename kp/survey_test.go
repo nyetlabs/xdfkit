@@ -311,7 +311,7 @@ var unconfirmed = map[string]bool{
 	"addr2": true, "addr2Flags": true, "addr2ImageSize": true, "addr2Pad": true,
 	"yPad": true, "viewFlags": true, "view2DScale": true, "view2DRef": true, "viewFlag": true,
 	"view3DRotation": true, "viewScale": true, "viewScaleRef": true, "viewOffset": true,
-	"mirrorPad": true, "dataHeader": true, "signatureByte": true,
+	"mirrorPad": true, "flagPad": true, "reciprocalPad": true, "dataHeader": true, "signatureByte": true,
 }
 
 func isUnconfirmed(path string) bool {

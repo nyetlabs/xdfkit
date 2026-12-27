@@ -175,6 +175,21 @@ func (c *codec) enter(name string) string {
 	return old
 }
 
+// noteOffset records name as a sibling of the field currently on the path,
+// at the current position. Used when a hook codes a field the walker skips.
+func (c *codec) noteOffset(name string) {
+	if c.want == nil {
+		return
+	}
+	path := name
+	if i := strings.LastIndex(c.path, "."); i >= 0 {
+		path = c.path[:i+1] + name
+	}
+	if _, done := c.found[path]; c.want[path] && !done {
+		c.found[path] = Location{c.pos, c.block}
+	}
+}
+
 // field runs fn with name appended to the decode path (for OLS5 hand walks).
 func (c *codec) field(name string, fn func()) {
 	old := c.enter(name)
