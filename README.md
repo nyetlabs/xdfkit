@@ -41,6 +41,7 @@ xdfkit -f csv in.kp                         # WinOLS map-list CSV
 xdfkit -f csv -i image.bin in.kp            # map-list plus scanned cell extremes
 xdfkit -f json -i image.bin in.kp out.json  # JSON with per-object extremes
 xdfkit in.kp out.json                       # KP to JSON (or out.yaml)
+xdfkit diff old.json new.json               # which maps changed
 xdfkit verify out.json                      # has it been edited by hand?
 ```
 
@@ -55,6 +56,8 @@ Options of one letter take one hyphen (`-f`). Longer ones take two (`--force`). 
 `xdfkit -h` prints the command syntax. `xdfkit help COMMAND` and that command's `--help` print the command. A wrong invocation prints the reason and the usage line.
 
 `xdfkit merge` folds a second definition into the first: `--update` copies a corrected address and size and leaves conversions and labels in place (`docs/design.md`).
+
+`xdfkit diff` lists the maps removed, changed and added between two definitions. `xdfkit diff --git [REV...]` does that for every changed definition in a git repository, and `xdfkit help diff` shows how to use it as a `git diff` driver.
 
 ### Quick converters
 

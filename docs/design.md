@@ -28,9 +28,20 @@ Converts map definitions between WinOLS KP, WinOLS CSV, A2L, DAMOS, TunerPro XDF
 
 - Go, pure (no cgo) in core packages and the CLI; only a planned C ABI library may use cgo.
 - Core packages work on bytes: no file or console I/O, no `os.Exit`, no mutable globals.
-- Façade: `api/` (`Convert`, `Merge`, `Verify`, `Lint`, `Fix`, `Version`, `Call`). Request/response: `go doc go.nyet.org/xdfkit/api`. The CLI is a client of `api`.
+- Façade: `api/` (`Convert`, `Merge`, `Diff`, `Verify`, `Lint`, `Fix`, `Version`, `Call`; `Diff` is Go only). Request/response: `go doc go.nyet.org/xdfkit/api`. The CLI is a client of `api`.
 - Planned: `xdfkit rpc`, C ABI (`capi/`), WebAssembly. Licence: LGPL-3.0-or-later; `kp/` is a relicense of ecuxplot's `org.nyet.mappack`.
 - CLI and `XXX2YYY` aliases: README and Makefile `ALIASES`. KP zip on 292+: pure Go deflate; round trip judged on the inflated block (`kp-format.md`).
+
+## diff
+
+`xdfkit diff old new` prints the maps removed (`-`), changed (`~`) and added (`+`) between two definitions in any input format. JSON and YAML are compared as written. It exits 0 whether or not they differ.
+
+- Maps match by name as in merge. Repeated and blank names pair identical maps first, then the same address, then in order. One removed and one added map left on the same span are a rename.
+- Omitted defaults, `view.radix` 10, category ids and the stamp are not changes. Categories compare by name. File-level fields print above the maps.
+- `size` is rows by columns, `data` is storage (`s8`, `u16le`), `scale` is conversion and units (`*0.75 -48 degC`), `range` is min..max. An axis whose source changes, and axis fields that traded places, take one line each. Other fields print as `path: old -> new`.
+- Three or more maps with the same change share one entry. A new or deleted file is one line. `--all` lists every map on its own.
+- `--git [REV...] [-- PATH...]` compares every changed model file in a repository, by default `HEAD` against the working tree including untracked files. A change found in two or more files is listed once with the file count.
+- `--ext-diff` is a git external diff driver (`diff.NAME.command`). In both git modes a file that can't be decoded falls back to the plain git diff.
 
 ## kpdiff
 
@@ -42,7 +53,7 @@ Container noise is skipped unless `--all`: `filename`, `headerLen`, `endOffset`,
 
 `xdfkit merge` folds a second definition into a base pack. Inputs: KP, XDF (with `.meta.json`), JSON or YAML. Provenance stays the base's. `--force` only replaces an existing output. `-n` reports without writing. Request fields: `go doc go.nyet.org/xdfkit/api MergeRequest`.
 
-```
+```text
 xdfkit merge [--smart] [--update] [--overwrite] [-n]
              [--description keep|fill|replace] [--comment keep|append|replace]
              [-f json|yaml|kp|xdf] [-i image] [--meta file] [--force]
@@ -89,7 +100,7 @@ flowchart LR
 
 ## Repo layout
 
-- `cmd/xdfkit/`: convert (content-detected input; `-f` or extension for output), `XXX2YYY` aliases, `lint` / `fix`, `merge`, `kpdiff`
+- `cmd/xdfkit/`: convert (content-detected input; `-f` or extension for output), `XXX2YYY` aliases, `lint` / `fix`, `merge`, `diff`, `kpdiff`
 - `api/`: façade (`Convert`, `Merge`, `Verify`, `Lint`, `Fix`, `Version`, `Call`); `api.Version` from the Makefile
 - `model/`, `kp/`, `lint/`, `olscsv/`, `xdf/`, `a2l/`, `dam/`, `canon/`
 - `internal/testenv`, `internal/corpus` (`corpus.md`)

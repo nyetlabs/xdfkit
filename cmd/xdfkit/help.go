@@ -15,6 +15,8 @@ const (
              [--description keep|fill|replace] [--comment keep|append|replace]
              [-f json|yaml|kp|xdf] [-i image] [--meta file] [--force]
              base [incoming] [output]`
+	synDiff = `  xdfkit diff [--all] old new
+  xdfkit diff --git [--all] [REV...] [-- PATH...]`
 	synKpdiff  = `  xdfkit kpdiff [--all] [--bytes] [--byte-limit N] a.kp [b.kp]`
 	synVersion = `  xdfkit version`
 	synAlias   = `  xdfkit xdf2kp|kp2json|xdf2json|json2kp FILE...
@@ -23,7 +25,7 @@ const (
 )
 
 var syntax = "usage:\n" + strings.Join([]string{
-	synConvert, synVerify, synLint, synFix, synMerge, synKpdiff, synVersion, synAlias, synHelp,
+	synConvert, synVerify, synLint, synFix, synMerge, synDiff, synKpdiff, synVersion, synAlias, synHelp,
 }, "\n\n") + "\n"
 
 func helpText(syn, body string) string {
@@ -77,6 +79,14 @@ id. --smart folds copies in each file first.
 
 -n prints the report and writes nothing. --force replaces an existing
 output file.
+`)
+	helpDiff = helpText(synDiff, `Prints the maps removed (-), changed (~) and added (+) between two
+definitions. --git compares every changed model file in the repository,
+by default HEAD against the working tree with untracked files, and lists
+a change shared by several files once. --all lists every map on its own.
+
+For git diff, set diff.NAME.command to "xdfkit diff --ext-diff" and give
+the files the attribute diff=NAME.
 `)
 	helpKpdiff = helpText(synKpdiff, `Flattens decoded KP fields. One file prints path = value lines. Two files
 print each field that changed and exit 1 when any remain.

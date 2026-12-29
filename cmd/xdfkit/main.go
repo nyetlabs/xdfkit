@@ -61,6 +61,7 @@ var commands = map[string]command{
 	"lint":    {lintCmd, helpLint},
 	"fix":     {fix, helpFix},
 	"merge":   {mergeCmd, helpMerge},
+	"diff":    {diffCmd, helpDiff},
 	"kpdiff":  {kpdiff, helpKpdiff},
 	"version": {versionCmd, helpVersion},
 }

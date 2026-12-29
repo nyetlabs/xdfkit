@@ -83,6 +83,7 @@ func TestDispatchHelp(t *testing.T) {
 		{[]string{"help", "fix"}, helpFix, nil},
 		{[]string{"verify"}, usageText(synVerify, "missing file"), errUsage},
 		{[]string{"merge", "only.json"}, usageText(synMerge, "missing incoming file"), errUsage},
+		{[]string{"diff", "a"}, usageText(synDiff, "need two files"), errUsage},
 		{[]string{"kpdiff", "a", "b", "c"}, usageText(synKpdiff, "too many files"), errUsage},
 		{[]string{"version", "help"}, helpVersion, nil},
 		{[]string{"help", "kp2xdf"}, aliasHelp("kp2xdf"), nil},

@@ -289,6 +289,62 @@ func Merge(base []byte, req MergeRequest) ([]byte, MergeResponse, error) {
 	return out, resp, err
 }
 
+// DiffInput is one side of a Diff. Nil Data is an absent file.
+type DiffInput struct {
+	Data []byte
+	Name string
+	Meta []byte
+}
+
+// IsModel reports whether data looks like a model document of any schema
+// version.
+func IsModel(data []byte) bool {
+	if f := Detect(data); f != JSON && f != YAML {
+		return false
+	}
+	j, err := asJSON(data)
+	var h struct{ Schema string }
+	return err == nil && json.Unmarshal(j, &h) == nil && strings.HasPrefix(h.Schema, "xdfkit-model/")
+}
+
+// Diff compares two definitions (docs/design.md, diff). Model JSON and YAML
+// are compared as written.
+func Diff(before, after DiffInput) (*model.Delta, []string, error) {
+	if before.Data == nil && after.Data == nil {
+		return nil, nil, errors.New("no definition to compare")
+	}
+	var ms [2]*model.Model
+	var warnings []string
+	for i, in := range []DiffInput{before, after} {
+		if in.Data == nil {
+			continue
+		}
+		var err error
+		if f := Detect(in.Data); f == JSON || f == YAML {
+			ms[i] = new(model.Model)
+			var j []byte
+			if j, err = asJSON(in.Data); err == nil {
+				err = canon.Unmarshal(j, ms[i])
+			}
+			if err == nil && ms[i].Schema != model.SchemaID {
+				err = fmt.Errorf("schema %q, want %q", ms[i].Schema, model.SchemaID)
+			}
+		} else {
+			var ws []string
+			ms[i], ws, err = loadModel(in.Data, in.Name, in.Meta)
+			warnings = append(warnings, ws...)
+		}
+		if err != nil {
+			return nil, warnings, fmt.Errorf("%s: %w", in.Name, err)
+		}
+	}
+	d, err := model.Diff(ms[0], ms[1])
+	if err == nil && !bytes.Equal(before.Data, after.Data) {
+		d.Reformatted()
+	}
+	return d, warnings, err
+}
+
 // loadModel reads a KP, A2L or DAMOS file, a model JSON or YAML document, or
 // an XDF with its metadata file (nil: none). A mixed or unknown stamp adds a
 // warning. An edited stamp is used as written.
