@@ -27,7 +27,7 @@ type RecordAxis struct {
 	Bits int    `json:"bits"`
 }
 
-// Causes: how a def differs from the record the image holds (RC01, RC02).
+// Causes: how a def differs from the record the image holds (RC01 to RC03).
 const (
 	ValuesPad   = "values-pad"   // values right after the axes: the pad before them was missed
 	TableLate   = "table-late"   // axis-point table one byte after its first point

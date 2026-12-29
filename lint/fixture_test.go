@@ -28,10 +28,11 @@ type fixtureMap struct {
 	ID     string       `json:"id"`
 	Addr   model.Addr   `json:"addr"`
 	Bits   int          `json:"bits"`
-	Cols   int          `json:"cols"` // points without an x axis
-	Rows   int          `json:"rows"` // points without a y axis
-	At     *model.Addr  `json:"at"`   // where data is written; default addr
-	Data   []int        `json:"data"` // bytes
+	Cols   *int         `json:"cols"`  // points without an x axis
+	Shape  string       `json:"shape"` // default 1d, or 2d with rows
+	Rows   int          `json:"rows"`  // points without a y axis
+	At     *model.Addr  `json:"at"`    // where data is written; default addr
+	Data   []int        `json:"data"`  // bytes
 	End    *model.Addr  `json:"end"`
 	Folder int          `json:"folder"`
 	Units  string       `json:"units"`
@@ -114,8 +115,8 @@ func (c *fixtureCase) build(t *testing.T) (*kp.File, []byte) {
 	for _, fm := range c.Maps {
 		x, cols := axis(fm.X)
 		y, rows := axis(fm.Y)
-		if fm.X == nil && fm.Cols > 0 {
-			cols = fm.Cols
+		if fm.X == nil && fm.Cols != nil {
+			cols = *fm.Cols
 		}
 		if fm.Y == nil && fm.Rows > 0 {
 			rows = fm.Rows
@@ -130,6 +131,9 @@ func (c *fixtureCase) build(t *testing.T) (*kp.File, []byte) {
 		shape := "1d"
 		if rows > 1 {
 			shape = "2d"
+		}
+		if fm.Shape != "" {
+			shape = fm.Shape
 		}
 		d := model.Data{Bits: 8}
 		if fm.Bits > 8 {
@@ -235,6 +239,11 @@ func TestFixtures(t *testing.T) {
 			r2, err := Lint(g, img, Options{})
 			if err != nil {
 				t.Fatal(err)
+			}
+			for _, m := range g.Project.Maps {
+				if m.Type == kp.OrgSingle && m.Cols > 1 {
+					t.Errorf("%s: single value with %d cols", m.ID, m.Cols)
+				}
 			}
 			for _, fd := range r2.Findings {
 				if fd.Fix != nil {

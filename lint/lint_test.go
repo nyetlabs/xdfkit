@@ -21,7 +21,7 @@ import (
 // addresses, and takes over the prototype's DS03
 // and XR01 on KFFRMIN X and LAMFA X (8D0907551G, 4Z7907551R), XR01 on LAMFA X
 // (06A906032HS, 8N0906018CB) and on KFMLDMN Y (4D1907558). RC02 finds
-// nothing in these packs. 8D0907558M's DS02 and AX01 differ: the prototype read
+// nothing in these packs; RC03 finds 98 confirmed and 10 unused tables. 8D0907558M's DS02 and AX01 differ: the prototype read
 // "subtract" axes as forward sums, and six axes that are increasing that way
 // but negative as WinOLS reads them are AX01 here. AX01 counts a previous
 // byte only when it is a plausible count or the axis declares a header.
@@ -31,7 +31,7 @@ var want = map[string]map[string]int{
 	"4D1907558":   {"DS03": 1, "AX02": 3, "MP02": 39, "XR01": 5, "RC01": 6},
 	"4Z7907551AA": {"XR01": 1, "MP01": 26, "MP02": 7, "RC01": 4},
 	"4Z7907551R":  {"DS01": 24, "RC01": 44},
-	"8D0907551F":  {"DS01": 20, "MP02": 450, "XR01": 2, "RC01": 45},
+	"8D0907551F":  {"DS01": 20, "MP02": 450, "XR01": 2, "RC01": 45, "RC03": 108},
 	"8D0907551G":  {"DS01": 23, "RC01": 18},
 	"8D0907551H":  {"MP02": 7, "XR01": 3},
 	"8D0907551K":  {"XR01": 2, "MP01": 64, "MP02": 8, "RC01": 2},
@@ -94,10 +94,11 @@ func TestLint(t *testing.T) {
 	}
 }
 
-// TestApply fixes the high-confidence findings, re-encodes, and checks that
-// the output parses to the fixed file and that those findings are gone.
+// TestApply fixes the findings of at least one confidence, re-encodes, and
+// checks that the output parses to the fixed file and that those findings
+// are gone.
 func TestApply(t *testing.T) {
-	for _, stem := range []string{"8D0907551G", "8D0907551M", "8D0907558E"} {
+	for stem, conf := range map[string]string{"8D0907551G": High, "8D0907551M": High, "8D0907558E": High, "8D0907551F": Low} {
 		t.Run(stem, func(t *testing.T) {
 			t.Parallel()
 			f, img := load(t, stem)
@@ -105,7 +106,7 @@ func TestApply(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			sel := Select(r.Findings, nil, nil, High)
+			sel := Select(r.Findings, nil, nil, conf)
 			if len(sel) == 0 {
 				t.Fatal("nothing to fix")
 			}
@@ -127,10 +128,10 @@ func TestApply(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if left := Select(r2.Findings, nil, nil, High); len(left) != 0 {
-				t.Errorf("%d high-confidence findings left, first %s", len(left), left[0].ID)
+			if left := Select(r2.Findings, nil, nil, conf); len(left) != 0 {
+				t.Errorf("%d %s-confidence findings left, first %s", len(left), conf, left[0].ID)
 			}
-			if err := Apply(g, sel); err != nil {
+			if err := Apply(g, sel); err != nil && conf == High {
 				t.Errorf("reapplying: %v", err)
 			}
 		})
@@ -169,6 +170,29 @@ func TestIgnoreSharedAxis(t *testing.T) {
 	}
 	if hasFinding(r, "DS01@0x1010:4") {
 		t.Fatal("both ignores kept the shared finding")
+	}
+}
+
+// TestLateTableGate checks that an ignored confirmed table does not enable
+// unused ones.
+func TestLateTableGate(t *testing.T) {
+	for _, c := range fixtureCases(t) {
+		if c.Name != "late-tables" {
+			continue
+		}
+		f, img := c.build(t)
+		for _, m := range f.Project.Maps {
+			if m.ID != "SAME_LEN" && m.ID != "UNUSED" {
+				m.Nolint = []string{"RC03: test"}
+			}
+		}
+		r, err := Lint(f, img, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !hasFinding(r, "RC03@0x1302:4") || hasFinding(r, "RC03@0x1402:10") {
+			t.Errorf("findings %v", r.Findings)
+		}
 	}
 }
 

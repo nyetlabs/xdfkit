@@ -88,7 +88,7 @@ flowchart LR
 
 ## Fixing KP files
 
-`xdfkit lint` checks a KP file against the image it was made for and lists the problems. `xdfkit fix` writes a corrected copy, with only the fixes it is sure of.
+`xdfkit lint` checks a KP file (or another definition) against the image it was made for and lists the problems. `xdfkit fix` writes a corrected copy, with only the fixes it is sure of.
 
 ```mermaid
 flowchart LR
@@ -100,7 +100,8 @@ flowchart LR
 
 It finds:
 
-- Axes that show the wrong axis points in WinOLS. These are fixed.
+- Axes that show the wrong axis points in WinOLS. The clear cases are fixed.
+- ME7 maps and axis tables stored at the wrong address or size. These are fixed only with `--min-confidence low` or `--only`.
 - Axes whose values make no sense, usually a wrong address or size. These are only listed.
 - Out-of-date map end addresses. These are fixed.
 - Maps whose data spans share a byte. These are only listed.

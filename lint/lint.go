@@ -9,6 +9,7 @@ package lint
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -48,14 +49,14 @@ type Fix struct {
 	DataSource *kp.DataSource `json:"dataSource,omitempty"`
 	Signed     *bool          `json:"signed,omitempty"`
 	End        *uint32        `json:"end,omitempty"`
-	Points     *int           `json:"points,omitempty"`  // new axis point count (AX01); map cols/rows and end follow
+	Points     *int           `json:"points,omitempty"`  // new axis point count (AX01) or map cols (RC03); map cols/rows and end follow
 	Addr       *uint32        `json:"addr,omitempty"`    // new axis address (AX02, RC01)
-	Start      *uint32        `json:"start,omitempty"`   // new map start (RC01, RC02); end follows
+	Start      *uint32        `json:"start,omitempty"`   // new map start (RC01 to RC03); end follows
 	DataOrg    *kp.DataOrg    `json:"dataOrg,omitempty"` // new axis DataOrg (RC01 axis-width)
 }
 
 // Finding is one problem with one axis (address and point count) or one map
-// (start address and byte length, rules MP01 to RC02 and MP02), with the evidence and the
+// (start address and byte length, rules MP01 to RC03 and MP02), with the evidence and the
 // proposed fix.
 type Finding struct {
 	ID         string         `json:"id"` // RULE@0xADDR:POINTS
@@ -71,11 +72,11 @@ type Finding struct {
 	Subtracted []int64        `json:"subtracted,omitempty"` // Values as WinOLS shows a "subtract" axis
 	Opposite   []int64        `json:"opposite,omitempty"`   // raw, with the other signedness
 	Later      []int64        `json:"later,omitempty"`      // RC01: raw, read one byte later
-	Earlier    []int64        `json:"earlier,omitempty"`    // RC01: raw, read one byte earlier
+	Earlier    []int64        `json:"earlier,omitempty"`    // RC01, RC03: raw, read one byte earlier
 	Narrow     []int64        `json:"narrow,omitempty"`     // RC01: axis read as 8-bit one byte earlier
-	CountByte  *int           `json:"countByte,omitempty"`  // before an 8-bit axis, or before Narrow
-	Record     *Record        `json:"record,omitempty"`     // RC01, RC02: the record the image holds there
-	Cause      string         `json:"cause,omitempty"`      // RC01, RC02: how the def differs from Record
+	CountByte  *int           `json:"countByte,omitempty"`  // before an 8-bit axis, Narrow, or RC03 Earlier
+	Record     *Record        `json:"record,omitempty"`     // RC01 to RC03: the record the image holds there
+	Cause      string         `json:"cause,omitempty"`      // RC01 to RC03: how the def differs from Record
 	End        *uint32        `json:"end,omitempty"`        // stored map end address
 	Fix        *Fix           `json:"fix,omitempty"`
 	Maps       []AxisRef      `json:"maps"`
@@ -115,14 +116,7 @@ func Family(img []byte) (string, string, error) {
 }
 
 // Known reports whether rule is a lint rule id.
-func Known(rule string) bool {
-	switch rule {
-	case "DS01", "DS02", "DS03", "AX01", "AX02", "XR01", "MP01", "MP02", "RC01", "RC02":
-		return true
-	}
-	return false
-}
-
+func Known(rule string) bool { return kp.KnownLintRule(rule) }
 func ignores(m *kp.Map, rule string) bool {
 	for _, e := range m.Nolint {
 		id, _, _ := strings.Cut(e, ":")
@@ -165,6 +159,9 @@ func Lint(f *kp.File, img []byte, opt Options) (Report, error) {
 		add(checkHeader(m, img, r.Family, spans), m, "")
 		add(check(m.X, int(m.Cols), m.Y, int(m.Rows), img, r.Family), m, "x")
 		add(check(m.Y, int(m.Rows), m.X, int(m.Cols), img, r.Family), m, "y")
+	}
+	if r.Family == ME7 {
+		checkLateTables(f.Project.Maps, img, add)
 	}
 	r.Findings = append(r.Findings, checkOverlap(f.Project.Maps)...)
 	byIndex := map[int]*kp.Map{}
@@ -500,7 +497,7 @@ const alignCells = 16
 
 // checkAlign applies rule RC01 to a map: ME7 stores 16-bit data at even addresses
 // only, so integer cells of 16 bits or more at an odd address are
-// mislocated. Report only; the readings one byte either side are evidence.
+// mislocated; the readings one byte either side are evidence.
 func checkAlign(m *kp.Map, img []byte, family string) *Finding {
 	n, w := int(m.Cols)*int(m.Rows), m.DataOrg.Width()
 	if family != ME7 || w < 2 || m.DataOrg.Float() || m.Start%2 == 0 || n <= 0 {
@@ -528,7 +525,7 @@ func checkAlign(m *kp.Map, img []byte, family string) *Finding {
 // axes, then the values, each 16-bit field at an even address
 // (docs/model.md). A map without image axes whose data reads as such a
 // record with its own point counts points at the record start, unless an
-// axis falls in another map. Report only.
+// axis falls in another map.
 func checkHeader(m *kp.Map, img []byte, family string, spans []mapSpan) *Finding {
 	n, w := int(m.Cols), m.DataOrg.Width()
 	if family != ME7 || n < 2 || w == 0 || m.DataOrg.Float() || imageAxis(m.X, n) || imageAxis(m.Y, int(m.Rows)) {
@@ -557,6 +554,70 @@ func checkHeader(m *kp.Map, img []byte, family string, spans []mapSpan) *Finding
 		}
 	}
 	return nil
+}
+
+// checkLateTables applies rule RC03: an ME7 8-bit axis-point table read one
+// byte late, with its length taken from its first point. A table that
+// another map uses as an axis is confirmed. Tables no map uses match the
+// same bytes by chance, so they count only when a confirmed table in the
+// file has the wrong length.
+func checkLateTables(maps []*kp.Map, img []byte, add func(*Finding, *kp.Map, string)) {
+	starts, used, confirmed := map[uint32]bool{}, map[uint32]bool{}, map[uint32]bool{}
+	for _, m := range maps {
+		starts[m.Start] = true
+		for _, u := range []struct {
+			a *kp.Axis
+			n int
+		}{{m.X, int(m.Cols)}, {m.Y, int(m.Rows)}} {
+			if !imageAxis(u.a, u.n) {
+				continue
+			}
+			a := u.a.Addr
+			used[a] = true
+			if u.a.DataOrg.Width() == 1 && a >= 1 && uint64(a) <= uint64(len(img)) && int(img[a-1]) == u.n {
+				confirmed[a] = true
+			}
+		}
+	}
+	shifted := false
+	var unused []func()
+	for _, m := range maps {
+		s, n := m.Start, int(m.Cols)
+		if m.DataOrg.Width() != 1 || m.Rows != 1 || m.X != nil && m.X.Defined && m.X.DataSource.FromImage() || s < 2 || uint64(s) > uint64(len(img)) ||
+			n != int(img[s-1]) || starts[s-1] || starts[s-2] {
+			continue
+		}
+		c := int(img[s-2])
+		v := read(img, s-1, c, m.DataOrg, m.Signed)
+		if c < 2 || !monotonic(v) {
+			continue
+		}
+		what := "unused table"
+		if confirmed[s-1] {
+			what = "confirmed by a map axis"
+		} else if c > maxPoints || used[s-1] || used[s] {
+			continue
+		}
+		r := &Record{Start: s - 2, Counts: []int{c}, Axes: []RecordAxis{{s - 1, 8}}, Values: s - 1}
+		fd := &Finding{
+			ID: fmt.Sprintf("RC03@0x%x:%d", s, n), Rule: "RC03", Confidence: Low,
+			Message: fmt.Sprintf("%s; stored length %d is its first point; %s", what, n, describe(TableLate, r)),
+			Addr:    s, Points: n, DataOrg: m.DataOrg, Signed: m.Signed,
+			Earlier: v, CountByte: &c, Record: r, Cause: TableLate,
+			Fix: &Fix{Start: ptr(s - 1), Points: ptr(c)},
+		}
+		if confirmed[s-1] {
+			shifted = shifted || n != c && !ignores(m, "RC03")
+			add(fd, m, "")
+		} else {
+			unused = append(unused, func() { add(fd, m, "") })
+		}
+	}
+	if shifted {
+		for _, f := range unused {
+			f()
+		}
+	}
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -625,23 +686,14 @@ func Select(fs []Finding, rules, only []string, min string) []Finding {
 		switch {
 		case f.Fix == nil:
 		case len(only) > 0:
-			if contains(only, f.ID) {
+			if slices.Contains(only, f.ID) {
 				out = append(out, f)
 			}
-		case (len(rules) == 0 || contains(rules, f.Rule)) && AtLeast(f.Confidence, min):
+		case (len(rules) == 0 || slices.Contains(rules, f.Rule)) && AtLeast(f.Confidence, min):
 			out = append(out, f)
 		}
 	}
 	return out
-}
-
-func contains(s []string, v string) bool {
-	for _, x := range s {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 // Apply makes each finding's fix on every map or map axis it names. It fails
@@ -670,6 +722,13 @@ func Apply(f *kp.File, fs []Finding) error {
 					if nb := mapBytes(m); nb > 0 {
 						m.End = m.Start + uint32(nb)
 					}
+				}
+				if fd.Fix.Points != nil {
+					if m.Type == kp.OrgSingle {
+						m.Type = kp.OrgOneD
+						m.X.Defined, m.X.DataSource = true, kp.DSOrdinal
+					}
+					setAxisPoints(m, "x", *fd.Fix.Points)
 				}
 				if fd.Fix.End != nil {
 					m.End = *fd.Fix.End

@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"go.nyet.org/xdfkit/canon"
+	"go.nyet.org/xdfkit/kp"
 )
 
 // SchemaID names the schema version every model document carries.
@@ -316,14 +317,6 @@ func (m *Model) Check() error {
 	return nil
 }
 
-func knownLint(rule string) bool {
-	switch rule {
-	case "DS01", "DS02", "DS03", "AX01", "AX02", "XR01", "MP01", "MP02", "RC01", "RC02":
-		return true
-	}
-	return false
-}
-
 func (o *Object) checkLint() error {
 	for _, e := range o.Nolint {
 		rule, reason, ok := strings.Cut(e, ":")
@@ -331,7 +324,7 @@ func (o *Object) checkLint() error {
 		if !ok || reason == "" {
 			return fmt.Errorf("nolint %q, want RULE: reason", e)
 		}
-		if !knownLint(rule) {
+		if !kp.KnownLintRule(rule) {
 			return fmt.Errorf("nolint %q: unknown rule", e)
 		}
 	}

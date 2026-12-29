@@ -1,5 +1,5 @@
 {
-  "about": "Synthetic lint fixtures (lint/fixture_test.go, docs/autocorrect.md): no OEM data. Each case builds an image holding its Bosch ident and the raw axis values (8-bit axes get a count byte before them unless count is given; points with values sets the declared size when it differs from the written length; at and atBits write the values at another address or width than the axis defines, bits sets a map's cell width; an axis with points instead of values writes nothing; a map without x has cols ordinal points, without y rows, and data bytes written at at, else at its address), and a KP file from the maps. want lists every finding: rule ID, confidence, the map axes it names (MAP/x, or MAP/ for map findings), and for RC01 and RC02 the cause and the record's first axis and values addresses.",
+  "about": "Synthetic lint fixtures (lint/fixture_test.go, docs/autocorrect.md): no OEM data. Each case builds an image holding its Bosch ident and the raw axis values (8-bit axes get a count byte before them unless count is given; points with values sets the declared size when it differs from the written length; at and atBits write the values at another address or width than the axis defines, bits sets a map's cell width; an axis with points instead of values writes nothing; a map without x has cols ordinal points (0 allowed) and shape overrides its shape, without y rows, and data bytes written at at, else at its address), and a KP file from the maps. want lists every finding: rule ID, confidence, the map axes it names (MAP/x, or MAP/ for map findings), and for RC01 to RC03 the cause and the record's first axis and values addresses.",
   "cases": [
     {
       "name": "me7",
@@ -108,6 +108,57 @@
         {"id": "MP02@0x8410:6:2:0x8410:3:3", "confidence": "n/a", "maps": ["WIDE/", "NARROW/"]},
         {"id": "MP02@0x8420:4:4:0x8422:4:5", "confidence": "n/a", "maps": ["LEFT/", "RIGHT/"]},
         {"id": "MP02@0x8460:4:11:0x8460:4:12", "confidence": "n/a", "maps": ["GROUPSAME/", "GROUPSAME/"]}
+      ]
+    },
+    {
+      "name": "late-tables",
+      "ident": "40/1/ME7.1/5/6005.01//22m/DstC2o/011200/",
+      "maps": [
+        {"id": "U1", "addr": "0x8000", "x": {"addr": "0x1001", "values": [10, 20, 30, 40]}},
+        {"id": "LATE", "addr": "0x1002", "cols": 10},
+        {"id": "U2", "addr": "0x8010", "x": {"addr": "0x1101", "values": [0, 20, 30, 40]}},
+        {"id": "ZERO", "addr": "0x1102", "cols": 0, "shape": "value"},
+        {"id": "U3", "addr": "0x8020", "x": {"addr": "0x1201", "values": [1, 20, 30, 40]}},
+        {"id": "ONE", "addr": "0x1202", "cols": 1, "shape": "value"},
+        {"id": "U4", "addr": "0x8030", "x": {"addr": "0x1301", "values": [4, 20, 30, 40]}},
+        {"id": "SAME_LEN", "addr": "0x1302", "cols": 4},
+        {"id": "UNUSED", "addr": "0x1402", "cols": 10, "at": "0x1400", "data": [4, 10, 20, 30, 40]},
+        {"id": "U5", "addr": "0x8040", "x": {"addr": "0x1501", "count": 5, "values": [10, 20, 30, 40, 50], "points": 4}},
+        {"id": "BAD_COUNT", "addr": "0x1502", "cols": 10},
+        {"id": "U6", "addr": "0x8050", "x": {"addr": "0x1601", "values": [10, 20, 30, 40]}},
+        {"id": "BAD_LEN", "addr": "0x1602", "cols": 9},
+        {"id": "U7", "addr": "0x8060", "x": {"addr": "0x1701", "values": [10, 30, 20, 40]}},
+        {"id": "ZIGZAG", "addr": "0x1702", "cols": 10},
+        {"id": "U8", "addr": "0x8070", "x": {"addr": "0x1801", "values": [10, 20, 30, 40]}},
+        {"id": "PLACED", "addr": "0x1801", "cols": 0},
+        {"id": "BLOCKED", "addr": "0x1802", "cols": 10},
+        {"id": "U9", "addr": "0x8080", "x": {"addr": "0x1901", "values": [10, 20, 30, 40]}},
+        {"id": "ON_COUNT", "addr": "0x1900", "cols": 1},
+        {"id": "BLOCKED2", "addr": "0x1902", "cols": 10},
+        {"id": "HAS_AXIS", "addr": "0x1a02", "at": "0x1a00", "data": [4, 4, 20, 30, 40, 50], "x": {"addr": "0x1001", "points": 4}},
+        {"id": "U10", "addr": "0x8090", "x": {"addr": "0x1b02", "values": [20, 30, 40, 50]}},
+        {"id": "IN_USE", "addr": "0x1b02", "cols": 4, "at": "0x1b00", "data": [5]},
+        {"id": "WIDE", "addr": "0x1c02", "bits": 16, "cols": 10, "at": "0x1c00", "data": [4, 10, 20, 30, 40]}
+      ],
+      "want": [
+        {"id": "RC03@0x1002:10", "confidence": "low", "maps": ["LATE/"], "cause": "table-late"},
+        {"id": "RC03@0x1102:0", "confidence": "low", "maps": ["ZERO/"], "cause": "table-late"},
+        {"id": "RC03@0x1202:1", "confidence": "low", "maps": ["ONE/"], "cause": "table-late"},
+        {"id": "RC03@0x1302:4", "confidence": "low", "maps": ["SAME_LEN/"], "cause": "table-late"},
+        {"id": "RC03@0x1402:10", "confidence": "low", "maps": ["UNUSED/"], "cause": "table-late"},
+        {"id": "XR01@0x1701:4", "confidence": "n/a", "maps": ["U7/x"]}
+      ]
+    },
+    {
+      "name": "late-tables-gated",
+      "ident": "40/1/ME7.1/5/6005.01//22m/DstC2o/011200/",
+      "maps": [
+        {"id": "U1", "addr": "0x8000", "x": {"addr": "0x1001", "values": [4, 20, 30, 40]}},
+        {"id": "SAME_LEN", "addr": "0x1002", "cols": 4},
+        {"id": "UNUSED", "addr": "0x1102", "cols": 10, "at": "0x1100", "data": [4, 10, 20, 30, 40]}
+      ],
+      "want": [
+        {"id": "RC03@0x1002:4", "confidence": "low", "maps": ["SAME_LEN/"], "cause": "table-late"}
       ]
     }
   ]

@@ -51,7 +51,7 @@ flowchart LR
 
 Core packages work on bytes, without file or console I/O, and use no cgo; the CLI does the I/O. Details: `docs/design.md`.
 
-me7-logger imports `model`, `xdf` and `canon` (`docs/integrations.md`): after changing them, run `make check-pinned` in me7-logger before pushing it.
+me7-logger imports `model`, `xdf`, `canon`, `api`, `kp` and `lint` (`docs/integrations.md`): after changing them, run `make check-pinned` in me7-logger before pushing it.
 
 ## Rules
 

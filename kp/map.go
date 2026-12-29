@@ -1,6 +1,9 @@
 package kp
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // Map is one map definition. Fields are in file order (see codec for the tags).
 // Names follow WinOLS HelpEn where known (docs/kp-format.md).
@@ -57,6 +60,12 @@ type Map struct {
 	ViewScaleRef   int32       `json:"viewScaleRef"`     // -1 exactly where ViewScale is 0 (unconfirmed)
 	ViewOffset     float64     `json:"viewOffset"`       // view state, with ViewScale (unconfirmed)
 	Term2          Hex         `json:"term2" kp:"len=3"` // first two bytes are always 1
+}
+
+// KnownLintRule reports whether rule is a lint rule id (docs/autocorrect.md).
+// It lives beside Nolint so that lint and model share one list.
+func KnownLintRule(rule string) bool {
+	return slices.Contains([]string{"DS01", "DS02", "DS03", "AX01", "AX02", "XR01", "MP01", "MP02", "RC01", "RC02", "RC03"}, rule)
 }
 
 // maxMapDim is the cols/rows sanity cap (framing-skew detector). Real curves
