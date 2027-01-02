@@ -92,7 +92,7 @@ Parse and Encode fail when:
 
 - a bool is not 0 or 1, a string has no NUL, or a free-editable list length is not a multiple of 4
 - bytes remain after the maps on non-hybrid 2xx/3xx
-- a map fails layout sanity: width not in 1..8, cols/rows outside 0..4096, precision outside -1..16, factor NaN/Inf or abs > 1e9, or a zero-dim stub with `end != start`
+- a map fails layout sanity: width not in 1..8, cols/rows outside 0..4096, precision outside -1..16, factor NaN/Inf or abs > 1e15, or a zero-dim stub with `end != start`
 - maps disagree on `ImageSize`
 
 A parse error on a known header names the id and 0x14 value (`@0xb6 header 383 headerLen 18090 headerBody: ...`). An unknown id fails as `unknown kp header N`.

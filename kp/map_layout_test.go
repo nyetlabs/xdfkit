@@ -20,6 +20,8 @@ func TestMapLayoutOK(t *testing.T) {
 		{"precision", func(m *Map) { m.Precision = -256 }, true},
 		{"stub-span", func(m *Map) { m.Cols, m.End = 0, m.Start+1 }, true},
 		{"factor", func(m *Map) { m.Value.Factor = math.Inf(1) }, true},
+		{"aimv", func(m *Map) { m.Value.Factor = 691199646105.7812 }, false},
+		{"factor-cap", func(m *Map) { m.Value.Factor = maxMapFactor * 2 }, true},
 	}
 	for _, tc := range cases {
 		m := base

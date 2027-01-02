@@ -72,6 +72,11 @@ func KnownLintRule(rule string) bool {
 // go past 512 (KLAF 513); 4096 still rejects a skewed int32.
 const maxMapDim = 4096
 
+// maxMapFactor is the abs(factor) sanity cap (framing-skew detector). OLS5
+// maps store large raw/physical factors (~4.3e6). AIMV's reciprocal A2L
+// conversion is ~6.91e11 (phys = factor/raw).
+const maxMapFactor = 1e15
+
 func (m *Map) check(c *codec) {
 	if len(m.Term2) < 2 || m.Term2[0] != 1 || m.Term2[1] != 1 {
 		c.pos -= len(m.Term2)
@@ -105,8 +110,7 @@ func (m *Map) mapLayoutOK() string {
 		return "map zero-dim stub has nonzero span"
 	}
 	f := m.Value.Factor
-	// 1e9: some OLS5 maps store large raw/physical factors (e.g. ~4.3e6).
-	if math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) > 1e9 {
+	if math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) > maxMapFactor {
 		return "map factor out of range"
 	}
 	return ""
